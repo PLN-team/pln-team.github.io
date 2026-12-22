@@ -5,10 +5,6 @@ description: "Full analyses of real data sets, from the biological question to t
 
 The vignettes of the package show how to use each function. The case studies follow a question through a complete analysis: choice of the model, checks, interpretation and limits.
 
-::: {.callout-note}
-Two case studies are available, the third one is being written.
-:::
-
 :::: {.grid}
 
 ::: {.g-col-12 .g-col-md-4}
@@ -29,9 +25,7 @@ Models: PLN, PLN-PCA, PLN-mixture, PLN-network.
 
 ::: {.g-col-12 .g-col-md-4}
 ::: {.door}
-### Microbiota of dairy cows
-
-[In preparation]{.status}
+### [Microbiota of dairy cows](microcosm/index.qmd)
 
 **Is a microbe absent, or just not detected?**
 
@@ -39,7 +33,9 @@ Models: PLN, PLN-PCA, PLN-mixture, PLN-network.
 
 Models: PLN, ZIPLN.
 
-[Original study](https://doi.org/10.1186/s42523-023-00252-w) · data set `microcosm` in PLNmodels
+[**Read the case study**](microcosm/index.qmd)
+
+[Original study](https://doi.org/10.1186/s42523-023-00252-w) · [article in *Statistics and Computing*](https://doi.org/10.1007/s11222-025-10729-0) · data set `microcosm` in PLNmodels
 :::
 :::
 

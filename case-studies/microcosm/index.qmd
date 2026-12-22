@@ -1,0 +1,384 @@
+---
+title: "Microbiota of dairy cows: absent, or just not detected?"
+description: "90% of zeros in the microbiota of 45 cows, and what a zero-inflated model can say about them"
+author: "PLN-team"
+date: 2026-12-22
+bibliography: references.bib
+number-sections: true
+code-fold: show
+execute:
+  warning: false
+  message: false
+---
+
+In a table of microbial counts, most entries are zeros. A microbe may be absent from the sample, or present but missed because too few reads were sequenced. Can we tell the difference, and does it change what we learn about the microbiota?
+
+The data come from @mariadassou2023, who followed the microbiota of 45 dairy cows during their first lactation. The models are those of @batardiere2025zipln, who introduced the zero-inflated PLN model with these data. We fit them again with PLNmodels 1.4.0, and add a few checks on the zeros.
+
+::: {.callout-tip}
+## Main results
+
+- Between 3 and 7 months after calving, a sample from the mouth or the nose **loses more than half of its taxa**, among those of the table. The samples taken at 7 months have fewer reads, but **this does not explain the loss**.
+- A model with a **separate layer for the zeros** describes the data much better, above all when it depends on the body site.
+- For **one zero in one sample**, the model cannot tell absence from non-detection. Its probabilities of absence make sense for a group of samples.
+:::
+
+## The data
+
+The mouth, the nose, the vagina and the milk of 45 cows were sampled one week before calving, then 1, 3 and 7 months after. For the milk, each of the four quarters of the udder was sampled separately, and there is no sample before calving.
+
+```{r}
+#| label: setup
+library(PLNmodels)
+library(ggplot2)
+library(dplyr)
+
+RhpcBLASctl::blas_set_num_threads(1)
+options(mc.cores = 9)
+theme_set(theme_bw())
+
+data(microcosm)
+```
+
+The names of the samples also contain the number of the cow and, for the milk, the quarter (A to D). We need them to compare samples from the same animal:
+
+```{r}
+#| label: prepare
+microcosm <- microcosm |>
+  mutate(cow     = sub("^[A-Z]([0-9]+).*", "\\1", sample),
+         quarter = ifelse(site == "M", sub("^L[0-9]+([A-D]).*", "\\1", sample), ""),
+         log_depth = as.numeric(scale(log(Offset))))
+counts <- as.matrix(microcosm$Abundance)
+site_names <- c(O = "Mouth", N = "Nose", V = "Vagina", M = "Milk")
+time_names <- c("-1W" = "1 week before", "1M" = "1 month", "3M" = "3 months", "7M" = "7 months")
+site_cols  <- c(Mouth = "#2171b5", Nose = "#cb181d", Vagina = "#8c510a", Milk = "#238b45")
+```
+
+The table has `r nrow(counts)` samples and `r ncol(counts)` taxa (*Amplicon Sequence Variants*, ASV), and **`r round(100 * mean(counts == 0))`% of its entries are zeros**. It is a reduced version of the original data: only the taxa seen in at least 5% of the samples are kept.
+
+**Offset.** The number of reads varies a lot from one sample to another. It is in the column `Offset`, and it was computed before the rare taxa were removed. All our models use it.
+
+```{r}
+#| label: fig-depth
+#| code-fold: true
+#| fig-cap: "Number of reads per sample."
+#| fig-width: 8
+#| fig-height: 3
+ggplot(microcosm, aes(factor(time_names[as.character(time)], time_names), Offset,
+                      fill = site_names[as.character(site)])) +
+  geom_boxplot(outlier.size = 0.6, show.legend = FALSE) +
+  facet_wrap(~ factor(site_names[as.character(site)], site_names), nrow = 1) +
+  scale_y_log10(labels = scales::comma) + scale_fill_manual(values = site_cols) +
+  labs(x = NULL, y = "Reads") + theme(axis.text.x = element_text(angle = 30, hjust = 1))
+```
+
+The samples taken at 7 months have far fewer reads than the others. If a microbe is not seen at 7 months, is it gone, or did we not look hard enough?
+
+## Do missing reads explain the zeros?
+
+We can answer without any model. We compare the same cows (and the same quarters) at 3 and 7 months, and we **draw reads at random** from each sample taken at 3 months, to bring it down to the depth of its counterpart at 7 months. If depth were the explanation, the two would then show the same number of taxa.
+
+```{r}
+#| label: rarefaction
+set.seed(1)
+richness <- rowSums(counts > 0)
+key <- paste(microcosm$cow, microcosm$quarter)
+
+compare <- function(s) {
+  at3 <- which(microcosm$site == s & microcosm$time == "3M")
+  at7 <- which(microcosm$site == s & microcosm$time == "7M")
+  both <- intersect(key[at3], key[at7])
+  at3 <- at3[match(both, key[at3])]
+  at7 <- at7[match(both, key[at7])]
+  keep <- pmin(1, microcosm$Offset[at7] / microcosm$Offset[at3])
+  thinned <- rowMeans(replicate(50, rowSums(
+    matrix(rbinom(length(counts[at3, ]), counts[at3, ], keep), length(at3)) > 0)))
+  data.frame(Site = site_names[[s]], Pairs = length(both),
+             m3 = mean(richness[at3]), m3_thinned = mean(thinned), m7 = mean(richness[at7]),
+             fewer = sum(richness[at7] < thinned))
+}
+loss <- bind_rows(lapply(levels(microcosm$site), compare))
+```
+
+```{r}
+#| label: tbl-loss
+#| code-fold: true
+#| tbl-cap: "Mean number of taxa per sample, for the samples available at both dates."
+knitr::kable(loss, digits = 1, align = "lrrrrr",
+             col.names = c("Site", "Pairs", "3 months", "3 months, with the depth of 7 months",
+                           "7 months", "Pairs with fewer taxa at 7 months"))
+```
+
+```{r}
+#| label: check-loss
+#| include: false
+stopifnot(loss$m7[1:2] < loss$m3_thinned[1:2] / 2, loss$m3_thinned > 0.93 * loss$m3,
+          loss$fewer[1:2] / loss$Pairs[1:2] > 0.65, loss$m7[3:4] > 0.8 * loss$m3_thinned[3:4])
+```
+
+- **Fewer reads cost few taxa**: the numbers hardly change when we remove reads.
+- **The mouth and the nose really change**: they have less than half as many taxa at 7 months, in most of the cows. The vagina and the milk change much less.
+
+This agrees with the original study, which relates the changes in the mouth and the nose to the diet: silage indoors during the first months, then grazing at 7 months. The season and the stage of lactation change at the same time, and these data cannot separate them.
+
+::: {.callout-note collapse="true"}
+## Two limits of this comparison
+- The mouth is not empty at 7 months. Only `r round(100 * median((rowSums(counts) / microcosm$Offset)[microcosm$site_time == "O 7M"]))`% of its reads (median) belong to the taxa of this table. The others belong to taxa too rare in the whole data set to be kept.
+- Drawing reads from the final table is not the same as sequencing less: the software which identifies the ASVs may miss a rare variant from the start. We may then underestimate the effect of depth.
+:::
+
+## A layer for the zeros
+
+A PLN model has no particular place for zeros: they must come from a low abundance. The **ZIPLN** model adds a layer in which a microbe may be absent, whatever its usual abundance. In the formula, the effects on this layer come after the bar `|`.
+
+@batardiere2025zipln compared 17 models with the site and the time in one layer or in both. We take some of them, plus a last one where the number of reads can also act on the zeros. A ZIPLN model takes about five minutes on this table, and we fit them in parallel.
+
+```{r}
+#| label: fits
+#| results: hide
+formulas <- list(
+  "PLN"                  = Abundance ~ 1 + offset(log(Offset)),
+  "PLN, site × time"     = Abundance ~ 0 + site_time + offset(log(Offset)),
+  "ZIPLN, 1"             = Abundance ~ 1 + offset(log(Offset)) | 0 + site,
+  "ZIPLN, 2"             = Abundance ~ 0 + time + offset(log(Offset)) | 0 + site,
+  "ZIPLN, 3"             = Abundance ~ 0 + site_time + offset(log(Offset)) | 1,
+  "ZIPLN, 4"             = Abundance ~ 0 + site_time + offset(log(Offset)) | 0 + site_time,
+  "ZIPLN, 5"             = Abundance ~ 0 + site_time + offset(log(Offset)) | 0 + site_time + log_depth
+)
+
+# two more tables for the checks below: reads removed from the deep samples, and shuffled groups
+set.seed(1)
+deep <- which(microcosm$Offset > 20000)
+thinned <- microcosm
+thinned$Abundance <- counts
+thinned$Abundance[deep, ] <- rbinom(length(counts[deep, ]), counts[deep, ], 2000 / microcosm$Offset[deep])
+thinned$Offset[deep] <- 2000
+shuffled <- mutate(microcosm, site_time = sample(site_time))
+
+tasks <- c(lapply(formulas, list, microcosm),
+           list(thinned  = list(formulas[["ZIPLN, 4"]], thinned),
+                shuffled = list(formulas[["ZIPLN, 4"]], shuffled)))
+fits <- parallel::mclapply(tasks, function(task) {
+  zero_layer <- any(all.names(task[[1]]) == "|")
+  if (zero_layer) ZIPLN(task[[1]], data = task[[2]]) else PLN(task[[1]], data = task[[2]])
+}, mc.preschedule = FALSE)
+```
+
+```{r}
+#| label: tbl-models
+#| code-fold: true
+#| tbl-cap: "Comparison of the models. In PLNmodels, the best model has the **largest** criterion."
+models <- fits[names(formulas)]
+crit <- data.frame(
+  Model     = sub(",.*", "", names(models)),
+  abundance = c("–", "site × time", "–", "time", "site × time", "site × time", "site × time"),
+  zeros     = c("no layer", "no layer", "site", "site", "constant", "site × time", "site × time + reads"),
+  BIC = sapply(models, `[[`, "BIC"), ICL = sapply(models, `[[`, "ICL"))
+knitr::kable(crit, row.names = FALSE, digits = 0, format.args = list(big.mark = ","),
+             col.names = c("Model", "Effects on abundance", "Effects on zeros", "BIC", "ICL"))
+```
+
+```{r}
+#| label: check-models
+#| include: false
+zipln <- models[["ZIPLN, 4"]]
+depth_effect <- models[["ZIPLN, 5"]]$model_par$B0["log_depth", ]
+stopifnot(min(crit$BIC[3:7]) > max(crit$BIC[1:2]), min(crit$ICL[3:7]) > max(crit$ICL[1:2]),
+          which.max(crit$ICL) == 6, which.max(crit$BIC) == 3, crit$BIC[7] > crit$BIC[6],
+          mean(depth_effect < 0) > 0.95)
+```
+
+- **The layer for the zeros matters most**: every ZIPLN model is far better than the PLN models, for both criteria.
+- **The criteria do not agree on the details.** The BIC prefers the smallest model, with the site on the zeros only. The ICL prefers the site and the time in both layers. We keep the latter, as in the article: we want to describe each site at each date.
+- **Zeros are less frequent in the samples with more reads**, for `r round(100 * mean(depth_effect < 0))`% of the taxa in the last model. The BIC keeps this effect, the ICL does not. Depth matters, then, even if it does not explain the loss of taxa seen above.
+
+::: {.callout-note collapse="true"}
+## Values different from the article
+The optimization of the PLN and ZIPLN models changed in version 1.4.0, so that the criteria differ from the published ones. The main conclusion is the same: the layer for the zeros brings the largest improvement.
+:::
+
+## What does the layer say about the zeros?
+
+For each taxon, site and date, we compare the estimated probability of absence with the share of zeros in the data:
+
+```{r}
+#| label: fig-absence
+#| code-fold: true
+#| fig-cap: "Probability of absence of each taxon at each date, against the share of its zeros."
+#| fig-width: 8
+#| fig-height: 2.9
+first <- !duplicated(microcosm$site_time)
+groups <- as.character(microcosm$site_time[first])
+absence <- zipln$model_par$Pi[first, ]
+share0 <- apply(counts == 0, 2, function(x) tapply(x, microcosm$site_time, mean))[groups, ]
+d <- data.frame(site = factor(site_names[substr(groups, 1, 1)], site_names),
+                absence = c(absence), share0 = c(share0))
+ggplot(d, aes(share0, absence, colour = site)) + geom_abline(colour = "grey60") +
+  geom_point(size = 0.7, alpha = 0.5, show.legend = FALSE) + facet_wrap(~ site, nrow = 1) +
+  scale_colour_manual(values = site_cols) + coord_equal() +
+  scale_x_continuous(labels = scales::percent, breaks = c(0, 0.5, 1)) + theme(panel.spacing = unit(1.6, "lines")) +
+  scale_y_continuous(labels = scales::percent, breaks = c(0, 0.5, 1)) +
+  labs(x = "Share of zeros", y = "Probability of absence")
+```
+
+Most points are close to the line: for the model, **almost all the zeros of the taxa seen in a group are absences**. A low abundance explains a visible part of the zeros (more than 5 points) in only `r sum(share0 < 1 & share0 - absence > 0.05)` of the `r sum(share0 < 1)` combinations of a taxon, a site and a date with at least one read.
+
+```{r}
+#| label: expected
+latent_var <- zipln$var_par$S^2
+expected <- exp(zipln$latent + latent_var / 2)  # reads expected if the taxon is present
+zero <- counts == 0
+never <- share0 == 1
+```
+
+```{r}
+#| label: check-absence
+#| include: false
+stopifnot(sum(share0 < 1 & share0 - absence > 0.05) < 30, min(absence[never]) > 0.75,
+          abs(mean(expected[zero] > 3) - 0.72) < 0.05)
+```
+
+Another way to see it is to ask how many reads we would expect if the taxon were present. For `r round(100 * mean(expected[zero] > 3))`% of the zeros, the answer is more than three reads: a low abundance is not enough to explain them. This is where a PLN model without this layer fails. It has to push the abundance of the taxon close to nothing in these samples, and its variances become very large: their sum is `r format(round(sum(diag(sigma(models[["PLN, site × time"]])))), big.mark = ",")` instead of `r format(round(sum(diag(sigma(zipln)))), big.mark = ",")`.
+
+The points on the right edge are different: `r round(100 * mean(never))`% of the combinations have **only zeros**. There, the data say nothing about the abundance of the taxon if it were present: the two layers cannot be separated, and the estimated probability of absence, 80 to 100%, has no precise meaning.
+
+## Can we trust the probability of a single zero?
+
+Here is a test with a known answer. In the `r length(deep)` samples with more than 20,000 reads, we drew reads at random to keep about 2,000 reads. Some taxa disappeared: we know that they are **present but not detected**. We fitted the model again on this table. Does it recognize them?
+
+```{r}
+#| label: single-zero
+now0 <- thinned$Abundance[deep, ] == 0
+lost <- (counts[deep, ] > 0)[now0]
+prob <- fits$thinned$var_par$R[deep, ][now0]
+auc <- function(score, truth) {
+  n1 <- as.numeric(sum(truth)); n0 <- as.numeric(sum(!truth))
+  (sum(rank(score)[truth]) - n1 * (n1 + 1) / 2) / (n1 * n0)
+}
+```
+
+- **Few zeros are created**: `r sum(lost)` taxa are lost, `r round(100 * mean(lost), 1)`% of the zeros of these samples.
+- **The model does not recognize them**: `r round(100 * mean(prob[lost] > 0.95))`% of the taxa we removed have a probability of absence above 95%. If we take one lost taxon and one other zero at random, the lost one has the lower probability of absence in only `r round(100 * auc(-prob, lost))`% of the cases, when chance gives 50%.
+
+```{r}
+#| label: check-single
+#| include: false
+stopifnot(mean(lost) < 0.03, mean(prob[lost] > 0.95) > 0.5, auc(-prob, lost) < 0.65)
+```
+
+The probability of absence means "this zero is not explained by the usual abundance of the taxon". It is **not a proof of absence in this sample**. To conclude that a microbe is absent, repeated samples or a targeted method, such as a specific PCR, are needed.
+
+## A map of the microbiota, and a trap
+
+The PCA of the latent positions gives a map of the samples. We compare a model which ignores the site and the date with the model we chose, which knows them:
+
+```{r}
+#| label: fig-maps
+#| code-fold: true
+#| fig-cap: "First two axes of a PCA on the latent positions of the samples."
+#| fig-width: 9
+#| fig-height: 4.6
+map_of <- function(fit, title) {
+  pc <- prcomp(fit$latent)
+  data.frame(PC1 = pc$x[, 1], PC2 = pc$x[, 2], map = title,
+             Site = factor(site_names[as.character(microcosm$site)], site_names),
+             Date = factor(time_names[as.character(microcosm$time)], time_names))
+}
+titles <- c("PLN, site and date unknown", "ZIPLN, site and date in the model")
+rbind(map_of(models[["PLN"]], titles[1]), map_of(zipln, titles[2])) |>
+  mutate(map = factor(map, titles)) |>
+  ggplot(aes(PC1, PC2, colour = Site, shape = Date)) + geom_point(size = 1.3, alpha = 0.7) +
+  facet_wrap(~ map, scales = "free") + scale_colour_manual(values = site_cols) +
+  theme(legend.position = "bottom", legend.box = "vertical", legend.margin = margin())
+```
+
+```{r}
+#| label: groups
+between <- function(fit, group) {  # share of the variance of the positions between groups
+  M <- scale(fit$latent, scale = FALSE)
+  1 - sum((M - apply(M, 2, ave, group))^2) / sum(M^2)
+}
+nearest_site <- function(fit) {
+  D <- as.matrix(dist(prcomp(fit$latent, rank. = 10)$x))
+  diag(D) <- Inf
+  mean(microcosm$site[apply(D, 1, which.min)] == microcosm$site)
+}
+```
+
+**On the left, the sites appear although the model does not know them**: for `r round(100 * nearest_site(models[["PLN"]]))`% of the samples, the closest sample comes from the same site. The body site does structure the microbiota, as in the original study.
+
+**On the right, the groups are much tighter, but this is not a discovery.** The model knows the groups. When a taxon is not seen, the model places it near the mean of the group, and nine entries out of ten are zeros. We checked it by giving random groups to the samples: `r round(100 * between(fits$shuffled, shuffled$site_time))`% of the variance of the positions is then between these groups, which mean nothing (`r round(100 * between(zipln, microcosm$site_time))`% with the true ones).
+
+```{r}
+#| label: check-maps
+#| include: false
+stopifnot(nearest_site(models[["PLN"]]) > 0.8, between(fits$shuffled, shuffled$site_time) > 0.4)
+```
+
+To **discover** groups, use a model which ignores them. To **describe** known groups, put them in the model, and do not use the map as a proof.
+
+## Does each cow have its own microbes?
+
+The original study showed that the body sites of a cow share microbes, much more than different cows do. We look at it simply: among the taxa seen in at least one of two samples, which share is seen in both? We compare samples of the same date, from the same cow or not.
+
+```{r}
+#| label: tbl-sharing
+#| code-fold: true
+#| tbl-cap: "Mean share of taxa in common between two samples of the same date. Last column: largest value over 199 random exchanges of the cows."
+seen <- tcrossprod((counts > 0) * 1)
+common <- seen / (outer(diag(seen), diag(seen), "+") - seen)
+same_date <- outer(microcosm$time, microcosm$time, "==") & upper.tri(common)
+s <- as.character(microcosm$site)
+pairs <- list(c("M", "M"), c("O", "N"), c("N", "M"), c("V", "M"), c("N", "V"), c("O", "V"), c("O", "M"))
+set.seed(1)
+sharing <- bind_rows(lapply(pairs, function(p) {
+  ij <- which(same_date & (outer(s == p[1], s == p[2]) | outer(s == p[2], s == p[1])) > 0, arr.ind = TRUE)
+  x <- common[ij]
+  same <- function(cow) mean(x[cow[ij[, 1]] == cow[ij[, 2]]])
+  other <- mean(x[microcosm$cow[ij[, 1]] != microcosm$cow[ij[, 2]]])
+  random <- replicate(199, same(ave(microcosm$cow, microcosm$site_time, FUN = sample)))
+  data.frame(Pair = if (p[1] == "M" && p[2] == "M") "Two quarters (milk)" else
+               paste(site_names[[p[1]]], tolower(site_names[[p[2]]]), sep = " – "),
+             Same = same(microcosm$cow), Other = other, Random = max(random))
+}))
+sharing |>
+  mutate(across(-Pair, ~ sprintf("%.1f%%", 100 * .x))) |>
+  knitr::kable(col.names = c("Samples", "Same cow", "Different cows", "Random, maximum"), align = "lrrr")
+```
+
+```{r}
+#| label: check-sharing
+#| include: false
+stopifnot(all(sharing$Same[1:2] > sharing$Random[1:2]), all(sharing$Same[3:7] < sharing$Random[3:7]))
+```
+
+Two quarters of the same cow, and the mouth and the nose of the same cow, have more taxa in common than samples from different cows. For the other pairs of sites, we do not see it here. The original study found microbes shared between distant sites too, with other indicators and the complete data: our table has `r ncol(counts)` of its 1,209 taxa, and leaves out the rare ones, which are probably the most specific to an animal.
+
+This also has a consequence for all the models of this page: **the samples of a cow are not independent**, especially the four quarters.
+
+## What we can conclude, and what we cannot
+
+- **The changes of the mouth and the nose at 7 months are not an effect of depth.** Their cause cannot be isolated: diet, season and stage of lactation change together.
+- **A layer for the zeros is needed here**, and it depends at least on the body site. The criteria disagree on the date.
+- **A single zero remains ambiguous.** The probabilities are useful to compare groups, not to decide for one sample.
+- **The cow is not in the models.** Differences between groups look more certain than they are: the real number of replicates is the number of cows, not of samples.
+- **The taxa have no names here**: the data set of the package does not contain the taxonomy.
+
+## For your own data
+
+1. Compare the number of reads between your groups. If it differs, draw reads at random to see what depth alone would do.
+2. Fit a `PLN` and a `ZIPLN` model with the same effects, and compare them with the BIC and the ICL.
+3. Try your groups in the layer of the zeros (`| group`).
+4. Look at the probabilities of absence by group, not zero by zero.
+
+See also [which model for my question?](../../get-started/which-model.qmd), the vignette on [zero-inflated models](https://pln-team.github.io/PLNmodels/articles/ZIPLN.html) and the case study on the [fish of Trinidad](../trinidad/index.qmd), where the zeros come from geography.
+
+::: {.callout-note collapse="true"}
+## Software versions and data
+Computed with PLNmodels `r packageVersion("PLNmodels")` and `r R.version.string`. Data: `microcosm` in PLNmodels, reduced from @mariadassou2023. Sequences: PRJNA875059 (Sequence Read Archive).
+:::
+
+## References {.unnumbered}
+
+::: {#refs}
+:::
