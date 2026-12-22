@@ -6,7 +6,7 @@ description: "Full analyses of real data sets, from the biological question to t
 The vignettes of the package show how to use each function. The case studies follow a question through a complete analysis: choice of the model, checks, interpretation and limits.
 
 ::: {.callout-note}
-The first case study is available, the two others are being written.
+Two case studies are available, the third one is being written.
 :::
 
 :::: {.grid}
@@ -45,17 +45,17 @@ Models: PLN, ZIPLN.
 
 ::: {.g-col-12 .g-col-md-4}
 ::: {.door}
-### Freshwater fish of Trinidad
-
-[In preparation]{.status}
+### [Freshwater fish of Trinidad](trinidad/index.qmd)
 
 **How do zeros change the network of associations between species?**
 
-Tropical freshwater fish communities, observed in the rivers of Trinidad.
+304 surveys of 20 species, in 8 rivers of Trinidad over 5 years. Some species never reached some rivers.
 
 Models: PLN-network, ZIPLN-network.
 
-[Article in *Ecological Monographs*](https://doi.org/10.1002/ecm.70097)
+[**Read the case study**](trinidad/index.qmd)
+
+[Article in *Ecological Monographs*](https://doi.org/10.1002/ecm.70097) · [data on Zenodo](https://doi.org/10.5281/zenodo.24037208)
 :::
 :::
 
