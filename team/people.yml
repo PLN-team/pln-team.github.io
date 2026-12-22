@@ -28,7 +28,10 @@
   group: phd
   photo: ../images/people/jeanne_tous.jpg
   role: PhD, 2023–2026
-  bio: "Graphical and latent variable models for species community modelling in ecology: networks between groups of species, zero-inflated networks (ZIPLN-network)."
+  bio: "Graphical and latent variable models for species community modelling in ecology: networks between groups of species, zero-inflated networks (ZIPLN-network). Author of the R package normalblockr."
+  links:
+    - {text: normalblockr on CRAN, href: "https://cran.r-project.org/package=normalblockr"}
+    - {text: "PhD defence, 10 November 2026", href: "https://mia-ps.inrae.fr/node/1082"}
 - title: Barbara Bricout
   group: phd
   photo: ../images/people/barbara_bricout.jpg

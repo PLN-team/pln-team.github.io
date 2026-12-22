@@ -41,3 +41,5 @@ Some of these pages are in French.
 ## Related software
 
 [colvR](https://cran.r-project.org/package=colvR), by Barbara Bricout, imputes missing counts with a PLN model with dimension reduction.
+
+[normalblockr](https://cran.r-project.org/package=normalblockr), by Jeanne Tous and co-authors, infers networks between groups of variables, for Gaussian data.

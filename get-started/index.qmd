@@ -1,7 +1,7 @@
 ---
 title: "First analysis"
 description: "Install the package, format your data, fit a first model"
-bibliography: references.bib
+bibliography: ../case-studies/oaks/references.bib
 ---
 
 ## Install

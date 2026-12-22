@@ -1,0 +1,370 @@
+---
+title: "Oak powdery mildew: which microbes are associated with the pathogen?"
+description: "Bacteria and fungi on the leaves of three oaks, from the raw counts to a candidate association"
+author: "PLN-team"
+date: 2026-12-22
+image: ../../images/oaks-pca.png
+bibliography: references.bib
+number-sections: true
+code-fold: show
+execute:
+  warning: false
+  message: false
+---
+
+Powdery mildew is a common disease of oaks, caused by the fungus *Erysiphe alphitoides*. The pathogen shares the surface of the leaves with many other fungi and bacteria. @jakuschkin2016 sequenced these communities to find out which microbes are associated with it. We revisit their data with PLNmodels.
+
+::: {.callout-tip}
+## Main results
+
+- The communities differ first **between trees**, then along the **height of the leaf**.
+- Ignoring the tree gives the pathogen 22 neighbours in the network. Most of them disappear once the tree and the height are in the model.
+- One association stands out: a **negative** one, with a fungus, `f_OTU_19`. It is stable across models and subsamples, but the susceptible tree alone is not enough to confirm it. It is a hypothesis to test in the laboratory, not the proof of an interaction.
+:::
+
+```{r}
+#| label: setup
+library(PLNmodels)
+library(ggplot2)
+library(dplyr)
+
+## parallel fits: one thread per process
+RhpcBLASctl::blas_set_num_threads(1)
+options(mc.cores = 10)
+theme_set(theme_bw())
+
+data(oaks)
+```
+
+## The data
+
+The table has `r nrow(oaks)` leaves and `r ncol(oaks$Abundance)` taxa: 66 bacteria (`b_OTU_...`), 47 other fungi (`f_OTU_...`) and the pathogen (`E_alphitoides`). The leaves come from three trees, one susceptible to the disease, one intermediate and one resistant, with four branches per tree.
+
+**Offset.** Bacteria and fungi were sequenced separately, and a leaf may have many reads for one and few for the other. The offset therefore depends on the leaf *and* on the type of microbe. It is provided in the column `Offset`.
+
+**The pathogen is mostly on one tree:**
+
+```{r}
+#| label: fig-pathogen
+#| code-fold: true
+#| fig-cap: "Share of the pathogen among the fungal reads of each leaf."
+#| fig-height: 3
+#| fig-width: 7
+share <- function(taxon) oaks$Abundance[, taxon] / oaks$readsTOTfun
+ggplot(oaks, aes(tree, 100 * share("E_alphitoides"))) +
+  geom_jitter(aes(colour = distTOground), width = 0.15, height = 0) +
+  scale_colour_viridis_c("Distance to\nground (cm)", end = 0.95) +
+  labs(x = NULL, y = "E. alphitoides (% of reads)")
+```
+
+```{r}
+#| label: present
+present <- tapply(oaks$Abundance[, "E_alphitoides"] > 0, oaks$tree, sum)
+```
+
+It was detected on `r present["susceptible"]` leaves of the susceptible tree, `r present["intermediate"]` of the intermediate one and `r present["resistant"]` of the resistant one. Any microbe that also prefers the susceptible tree will look associated with the pathogen. This is the main trap of these data.
+
+## Which effects should be in the model?
+
+We compare models with no covariate, with the tree, and with the tree and the height of the leaf (its distance to the ground). We also try a zero-inflated model, as `r round(100 * mean(oaks$Abundance == 0))`% of the counts are zeros.
+
+```{r}
+#| label: models
+#| results: hide
+pln_0      <- PLN(Abundance ~ 1 + offset(log(Offset)), data = oaks)
+pln_tree   <- PLN(Abundance ~ 0 + tree + offset(log(Offset)), data = oaks)
+pln_height <- PLN(Abundance ~ 0 + tree + distTOground + offset(log(Offset)), data = oaks)
+zipln      <- ZIPLN(Abundance ~ 0 + tree + distTOground + offset(log(Offset)),
+                    zi = "col", data = oaks)
+```
+
+```{r}
+#| label: tbl-criteria
+#| code-fold: true
+#| tbl-cap: "Model comparison. In PLNmodels, the best model has the **largest** criterion."
+bind_rows(
+  "No covariate" = pln_0$criteria, "Tree" = pln_tree$criteria,
+  "Tree + height" = pln_height$criteria, "Tree + height, zero-inflated" = zipln$criteria,
+  .id = "Model"
+) |>
+  select(Model, Parameters = nb_param, BIC, ICL) |>
+  knitr::kable(digits = 0, format.args = list(big.mark = ","), row.names = FALSE)
+```
+
+- The tree improves the model.
+- The height is less clear-cut: both criteria slightly prefer the model without it. We look at it more closely below, since we would not want a height effect to pass for an association.
+- Zero-inflation does not help here: the simpler model describes the zeros well enough.
+
+## A map of the leaves
+
+`PLNPCA()` summarizes the communities with a few axes. We fit it without, then with, the effect of the tree.
+
+```{r}
+#| label: pca
+#| results: hide
+ranks    <- seq(10, 35, by = 5)
+pca_0    <- PLNPCA(Abundance ~ 1 + offset(log(Offset)), data = oaks, ranks = ranks) |>
+  getBestModel()
+pca_tree <- PLNPCA(Abundance ~ 0 + tree + offset(log(Offset)), data = oaks, ranks = ranks) |>
+  getBestModel()
+```
+
+```{r}
+#| label: fig-pca
+#| code-fold: true
+#| fig-cap: "First two axes of the PCA, without (left) and with (right) the tree in the model."
+#| fig-width: 10
+#| fig-height: 4.3
+map <- function(model, title) {
+  pct <- round(100 * model$percent_var)
+  data.frame(x = model$scores[, 1], y = model$scores[, 2], oaks[c("tree", "distTOground")]) |>
+    ggplot(aes(x, y, colour = distTOground, shape = tree)) + geom_point(size = 2) +
+    scale_colour_viridis_c("Distance to\nground (cm)", end = 0.95) +
+    labs(title = title, shape = "Tree",
+         x = paste0("Axis 1 (", pct[1], "%)"), y = paste0("Axis 2 (", pct[2], "%)"))
+}
+patchwork::wrap_plots(
+  map(pca_0, "No covariate"), map(pca_tree, "Tree in the model"), guides = "collect"
+)
+```
+
+Without covariate, the map only shows the three trees. With the tree in the model, the first axis is related to the height of the leaf (correlation of `r sprintf("%.2f", abs(cor(pca_tree$scores[, 1], oaks$distTOground)))`): height matters, and we keep it in what follows.
+
+## Do the leaves form groups?
+
+`PLNmixture()` looks for groups without knowing the trees.
+
+```{r}
+#| label: mixture
+#| results: hide
+set.seed(1)
+mixtures <- PLNmixture(Abundance ~ 1 + offset(log(Offset)), data = oaks, clusters = 1:5)
+groups   <- getBestModel(mixtures)
+```
+
+```{r}
+#| label: tbl-groups
+#| code-fold: true
+#| tbl-cap: "Groups found by the model, against the trees."
+cl <- paste("Group", groups$memberships)
+knitr::kable(as.data.frame.matrix(table(cl, oaks$tree)))
+```
+
+```{r}
+#| label: split
+#| include: false
+s <- oaks$tree == "susceptible"
+stopifnot(length(unique(cl)) == 4, length(unique(cl[s])) == 2,
+          length(unique(paste(cl, oaks$tree))) == 4)
+split <- data.frame(cl = cl[s], reads = oaks$Abundance[s, "E_alphitoides"], h = oaks$distTOground[s]) |>
+  summarise(reads = median(reads), h = median(h), .by = cl) |> arrange(desc(reads))
+```
+
+The model recovers the three trees without error, and splits the susceptible tree in two. One half carries much more of the pathogen (median of `r split$reads[1]` reads per leaf, against `r split$reads[2]`), and its leaves are closer to the ground (median of `r round(split$h[1])` cm, against `r round(split$h[2])` cm).
+
+## Which taxa respond to height?
+
+With almost as many taxa as leaves, we estimate the uncertainty with the jackknife, as recommended in the package.
+
+```{r}
+#| label: height
+#| results: hide
+effects <- test_coefficients(pln_height, estimator = "jackknife") |>
+  filter(covariate == "distTOground", n_nonzero >= 10) |>
+  mutate(
+    q    = p.adjust(p.value, "BH"),
+    type = case_when(species == "E_alphitoides" ~ "Pathogen",
+                     startsWith(species, "f") ~ "Fungus", TRUE ~ "Bacterium")
+  )
+```
+
+```{r}
+#| label: fig-height
+#| code-fold: true
+#| fig-cap: "Effect of the height on each taxon: factor by which its abundance is multiplied when going up by one metre, with 95% confidence intervals. Taxa significant at a false discovery rate of 5%."
+#| fig-height: 6.5
+#| fig-width: 7
+effects |> filter(q < 0.05) |>
+  ggplot(aes(exp(100 * estimate), reorder(species, estimate), colour = type)) +
+  geom_vline(xintercept = 1, colour = "grey60") +
+  geom_pointrange(aes(xmin = exp(100 * (estimate - 1.96 * std.error)),
+                      xmax = exp(100 * (estimate + 1.96 * std.error))), size = 0.2) +
+  scale_x_log10() + scale_colour_manual(NULL, values = c(Bacterium = "#1f6f9f", Fungus = "#c4601d", Pathogen = "black")) +
+  labs(x = "Multiplicative effect of +1 m (log scale)", y = NULL) +
+  theme(axis.text.y = element_text(size = 6))
+```
+
+`r sum(effects$q < 0.05)` taxa out of `r nrow(effects)` respond to height, in both directions. `f_OTU_19`, which we will meet again below, has the strongest increase with height. These intervals treat the leaves as independent, although leaves of the same branch look alike: they are probably too narrow.
+
+## The network around the pathogen
+
+In the network, two taxa are linked if they vary together once the covariates *and all the other taxa* are taken into account. We fit it with four formulas, from the most naive to the most careful. The last one allows a different effect of height on each tree.
+
+```{r}
+#| label: networks
+#| results: hide
+formulas <- list(
+  "No covariate"         = Abundance ~ 1 + offset(log(Offset)),
+  "Tree"                 = Abundance ~ 0 + tree + offset(log(Offset)),
+  "Tree + height"        = Abundance ~ 0 + tree + distTOground + offset(log(Offset)),
+  "Tree + height by tree" = Abundance ~ 0 + tree + tree:distTOground + offset(log(Offset))
+)
+paths    <- lapply(formulas, PLNnetwork, data = oaks)
+networks <- lapply(paths, getBestModel, "BIC")
+
+partial_cor <- function(net) {
+  P <- -cov2cor(net$model_par$Omega)
+  diag(P) <- 0
+  P
+}
+neighbours <- lapply(networks, function(net) {
+  x <- partial_cor(net)["E_alphitoides", ]
+  sort(x[abs(x) > 1e-6])
+})
+stopifnot(length(neighbours[[1]]) == 22) # number quoted in the summary
+```
+
+```{r}
+#| label: tbl-neighbours
+#| code-fold: true
+#| tbl-cap: "Neighbours of the pathogen in the network selected by BIC, with their partial correlation."
+data.frame(
+  Model = names(networks),
+  Edges = sapply(networks, `[[`, "n_edges"),
+  n     = lengths(neighbours),
+  names = sapply(neighbours, function(x)
+    if (length(x) > 6) "..." else paste0(names(x), " (", sprintf("%.2f", x), ")", collapse = ", "))
+) |>
+  knitr::kable(row.names = FALSE,
+               col.names = c("Covariates", "Edges in the network", "Neighbours of the pathogen", "Which ones"))
+```
+
+The more we account for what we know, the fewer neighbours remain. The first network is also much denser: it needs many edges to describe the differences between the three trees.
+
+```{r}
+#| label: fig-network
+#| code-fold: true
+#| fig-cap: "Neighbourhood of the pathogen, up to two edges away (model with tree and height). Red: positive partial correlation, blue: negative. Width: strength of the association."
+#| fig-width: 7
+#| fig-height: 5.5
+P <- partial_cor(networks[["Tree + height"]])
+P[abs(P) < 1e-6] <- 0
+g <- igraph::graph_from_adjacency_matrix(P, mode = "undirected", weighted = TRUE)
+g <- igraph::make_ego_graph(g, order = 2, nodes = "E_alphitoides")[[1]]
+w <- igraph::E(g)$weight
+v <- igraph::V(g)$name
+set.seed(3)
+xy <- igraph::layout_with_kk(g, weights = rep(1, length(w)))
+par(mar = c(0, 0, 0, 0))
+plot(g, layout = xy, edge.width = 1 + 12 * abs(w),
+     edge.color = ifelse(w > 0, "#c0392b", "#2471a3"),
+     vertex.size = ifelse(v == "E_alphitoides", 10, 6), vertex.frame.color = NA,
+     vertex.color = ifelse(v == "E_alphitoides", "black", ifelse(startsWith(v, "f"), "#e59866", "#7fb3d5")),
+     vertex.label.dist = 1.1, vertex.label.color = "black", vertex.label.cex = 0.75, vertex.label.family = "sans")
+legend("bottomleft", c("Pathogen", "Fungus", "Bacterium"), pch = 19,
+       col = c("black", "#e59866", "#7fb3d5"), bty = "n")
+```
+
+## Can we trust this association?
+
+**Is it stable?** We fit the network again on 20 random subsamples of the leaves, and count how often each neighbour of the pathogen comes back.
+
+```{r}
+#| label: stability
+#| results: hide
+set.seed(1)
+frequency <- lapply(paths[2:4], function(path) {
+  stability_selection(path)
+  path$stability_path |>
+    filter(abs(Penalty - getBestModel(path, "BIC")$penalty) < 1e-8,
+           Node1 == "E_alphitoides" | Node2 == "E_alphitoides") |>
+    mutate(taxon = ifelse(Node1 == "E_alphitoides", Node2, Node1)) |>
+    select(taxon, Prob)
+}) |> bind_rows(.id = "model")
+```
+
+```{r}
+#| label: tbl-stability
+#| code-fold: true
+#| tbl-cap: "Share of the subsamples in which a taxon is linked to the pathogen (the five most frequent taxa)."
+tab <- tidyr::pivot_wider(frequency, names_from = model, values_from = Prob) |>
+  mutate(m = (`Tree` + `Tree + height` + `Tree + height by tree`) / 3) |>
+  slice_max(m, n = 5, with_ties = FALSE) |> select(-m)
+tab |> mutate(across(-taxon, \(x) paste0(round(100 * x), "%"))) |>
+  knitr::kable(col.names = c("Taxon", names(tab)[-1]), align = "lrrr")
+```
+
+`f_OTU_19` stands out, whatever the model.
+
+**Is it visible in the raw data?** Yes, on the susceptible tree, the only one where the pathogen is abundant:
+
+```{r}
+#| label: fig-raw
+#| code-fold: true
+#| fig-cap: "Shares of the pathogen and of `f_OTU_19` among the fungal reads of each leaf (half a read added to each count, for the log scale)."
+#| fig-width: 9
+#| fig-height: 3.3
+rel <- function(taxon) 100 * (oaks$Abundance[, taxon] + 0.5) / oaks$readsTOTfun
+ggplot(oaks, aes(rel("f_OTU_19"), rel("E_alphitoides"), colour = distTOground)) +
+  geom_point() + facet_wrap(~ tree) + scale_x_log10() + scale_y_log10() +
+  scale_colour_viridis_c("Distance to\nground (cm)", end = 0.95) +
+  labs(x = "f_OTU_19 (% of reads)", y = "E. alphitoides (% of reads)")
+```
+
+**Does it hold on the susceptible tree alone?** This is the hardest test, with 39 leaves only.
+
+```{r}
+#| label: susceptible
+#| results: hide
+one_tree <- oaks[oaks$tree == "susceptible", ]
+frequent <- colMeans(one_tree$Abundance > 0) >= 0.1
+one_tree$Abundance <- one_tree$Abundance[, frequent]
+one_tree$Offset    <- one_tree$Offset[, frequent]
+
+alone <- lapply(
+  list(without = Abundance ~ 1 + offset(log(Offset)),
+       with    = Abundance ~ distTOground + offset(log(Offset))),
+  function(f) {
+    P <- partial_cor(getBestModel(PLNnetwork(f, data = one_tree), "BIC"))
+    P["E_alphitoides", "f_OTU_19"]
+  })
+```
+
+```{r}
+#| label: check-alone
+#| include: false
+stopifnot(alone$without < -1e-6, abs(alone$with) < 1e-6)
+```
+
+The link is found without the height in the model (partial correlation of `r sprintf("%.2f", alone$without)`), but not with it. On this tree, the pathogen is more abundant near the ground and `f_OTU_19` higher up, and 39 leaves are not enough to separate the two explanations.
+
+## What we can conclude, and what we cannot
+
+- **A candidate.** `f_OTU_19` is less abundant where the pathogen is more abundant, beyond the effects of the tree and of the height estimated on all leaves. It could compete with the pathogen, suffer from it, or prefer leaves with other conditions that were not measured. Only an experiment can tell.
+- **Nothing on resistance.** There is one tree per level of susceptibility. The differences between trees may come from their susceptibility, or from anything else that distinguishes them.
+- **Few independent samples.** Leaves of a same branch are not independent, and three trees do not represent all oaks.
+
+## For your own data
+
+1. Look for the covariate that could create associations by itself, and put it in the model.
+2. Compare the networks with and without it.
+3. Check the stability of the edges you want to interpret, then go back to the raw data.
+
+See also [which model for my question?](../../get-started/which-model.qmd) and the vignettes on [PCA](https://pln-team.github.io/PLNmodels/articles/PLNPCA.html), [clustering](https://pln-team.github.io/PLNmodels/articles/PLNmixture.html) and [networks](https://pln-team.github.io/PLNmodels/articles/PLNnetwork.html).
+
+::: {.callout-note collapse="true"}
+## Software versions
+
+The results depend on the version of the package: network models changed in PLNmodels 1.4.0.
+
+```{r}
+#| label: versions
+#| echo: false
+cat(R.version.string, "\nPLNmodels", as.character(packageVersion("PLNmodels")))
+```
+:::
+
+## References {.unnumbered}
+
+::: {#refs}
+:::

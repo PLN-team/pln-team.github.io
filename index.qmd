@@ -62,6 +62,8 @@ Microbes on oak leaves, microbiota of dairy cows, fish of Trinidad. [Case studie
 
 ![Each point is a leaf, described by 114 bacteria and fungi. Left: the differences between the three trees hide the rest. Right: with the tree in the model, the variations within trees appear, partly related to the distance to the ground. Data from [Jakuschkin et al. (2016)](https://doi.org/10.1007/s00248-016-0777-x).](images/oaks-pca.png){fig-alt="Two PCA maps of 116 oak leaves, before and after correcting for the tree effect"}
 
+[Read the full case study](case-studies/oaks/index.qmd)
+
 ## Latest news
 
 ::: {#latest}

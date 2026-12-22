@@ -1,0 +1,9 @@
+---
+title: "Jeanne Tous defends a PhD on species community modelling"
+date: 2026-11-10
+description: "Graphical and latent variable models for species community modelling in ecology."
+---
+
+Congratulations to Jeanne Tous, for the PhD *Graphical and latent variable models for species community modelling in ecology* ([announcement of the defence](https://mia-ps.inrae.fr/node/1082)).
+
+This work led to the [ZIPLN-network model](https://doi.org/10.1002/ecm.70097) and to the R package [normalblockr](https://cran.r-project.org/package=normalblockr).

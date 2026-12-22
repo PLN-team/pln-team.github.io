@@ -26,3 +26,9 @@ The figure of the home page comes from `R/home-figure.R`, run by hand.
 Do not create folders named `PLNmodels`, `pyPLNmodels` or `slideshow`: these addresses are served by other repositories.
 
 A push on `master` publishes the site on the branch `gh-pages`.
+
+## Licence
+
+- Text and figures: [CC BY 4.0](LICENSE-CC-BY-4.0.txt), unless otherwise stated.
+- Code, including the code in the pages: [GPL-3](LICENSE-GPL-3.txt).
+- Not covered: the portraits in `images/people/`, the logo of PLNmodels, and material from third parties.

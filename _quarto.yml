@@ -52,7 +52,7 @@ website:
         href: https://github.com/PLN-team
         aria-label: PLN-team on GitHub
   page-footer:
-    left: "PLN-team"
+    left: "© PLN-team. Text and figures: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), code: [GPL-3](https://www.gnu.org/licenses/gpl-3.0.html), unless otherwise stated"
     center: "Questions and bug reports: [GitHub issues](https://github.com/PLN-team/PLNmodels/issues)"
     right: "Built with [Quarto](https://quarto.org)"
 
