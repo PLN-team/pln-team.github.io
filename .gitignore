@@ -12,3 +12,5 @@
 /.jekyll-cache/
 /.tweet-cache/
 /Gemfile.lock
+# publisher PDFs, never to be distributed
+*.pdf
