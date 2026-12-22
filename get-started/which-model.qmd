@@ -1,0 +1,36 @@
+---
+title: "Which model for my question?"
+description: "From a biological question to the right function"
+---
+
+All the models share the same data format and the same formula, so you can start with one and move to another.
+
+| Your question | Model | R function | Details |
+|---|---|---|---|
+| Which conditions affect the abundances? Do species still vary together once these effects are removed? | Multivariate regression | `PLN()` | [Vignette](https://pln-team.github.io/PLNmodels/articles/PLN.html) |
+| Can I draw a map of my samples, with or without the effect of a covariate? | Dimension reduction (PCA) | `PLNPCA()` | [Vignette](https://pln-team.github.io/PLNmodels/articles/PLNPCA.html) |
+| Which species are directly associated? | Network | `PLNnetwork()` | [Vignette](https://pln-team.github.io/PLNmodels/articles/PLNnetwork.html) |
+| Which species separate groups that I know? | Discriminant analysis | `PLNLDA()` | [Vignette](https://pln-team.github.io/PLNmodels/articles/PLNLDA.html) |
+| Are there groups of samples that I do not know? | Clustering | `PLNmixture()` | [Vignette](https://pln-team.github.io/PLNmodels/articles/PLNmixture.html) |
+| Are there more zeros than the abundances can explain? | Zero-inflated regression | `ZIPLN()` | [Vignette](https://pln-team.github.io/PLNmodels/articles/ZIPLN.html) |
+| Which species are directly associated, with many zeros? | Zero-inflated network | `ZIPLNnetwork()` | [Article](https://doi.org/10.1002/ecm.70097) |
+
+: {tbl-colwidths="[45,20,20,15]"}
+
+## Four things to check first
+
+**Sampling effort.** Two samples sequenced at different depths, or sites visited for different durations, are not directly comparable. An *offset* in the formula corrects for this. `prepare_data()` computes one for you, and [several methods](https://pln-team.github.io/PLNmodels/articles/Import_data.html) are available.
+
+**Known sources of variation.** Two species that prefer the same habitat vary together without interacting. Put the known effects (site, treatment, season) in the formula, otherwise they appear as associations between species.
+
+**Zeros.** Many zeros do not always call for a zero-inflated model: rare species produce zeros too. Fit both models and compare their criteria (BIC, ICL).
+
+**Design.** The models assume independent samples, given the covariates. With repeated measures of the same individual or site, be careful with tests and confidence intervals. If a condition is observed on a single individual, its effect cannot be told apart from that of the individual.
+
+## What a network does and does not say
+
+An edge is a partial correlation: the two species vary together once the covariates and the other species are taken into account. It is a hypothesis to test, not the proof of a biological interaction.
+
+## R or Python?
+
+The R package PLNmodels covers all the models above, and is the reference for the examples on this site. [pyPLNmodels](https://pln-team.github.io/pyPLNmodels/) is a good choice if you work in Python; see its documentation for the models available.

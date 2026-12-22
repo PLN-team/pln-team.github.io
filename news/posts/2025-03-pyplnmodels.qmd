@@ -1,0 +1,9 @@
+---
+title: "New version of pyPLNmodels"
+date: 2025-03-27
+description: "The Python package has a new version and a documentation website."
+aliases:
+  - /news/announcement_pypln/
+---
+
+A new version of `pyPLNmodels` is out. See the [documentation](https://pln-team.github.io/pyPLNmodels/) and the [repository](https://github.com/PLN-team/pyPLNmodels).

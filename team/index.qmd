@@ -1,0 +1,77 @@
+---
+title: "Team & projects"
+description: "The people behind the Poisson lognormal models, and the projects that supported them"
+aliases:
+  - /main_contributors/
+  - /phd/
+  - /msc/
+  - /others/
+  - /projects/
+  - /projects/grant_biocontrol/
+  - /projects/grant_counther/
+  - /projects/grant_econet/
+  - /projects/grant_kineticks/
+  - /projects/grant_ngb/
+  - /projects/grant_singlestatomics/
+listing:
+  - id: core
+    contents: people.yml
+    include: {group: core}
+    template: ../_ejs/people.ejs
+    sort: false
+  - id: phd
+    contents: people.yml
+    include: {group: phd}
+    template: ../_ejs/people.ejs
+    sort: false
+  - id: contributor
+    contents: people.yml
+    include: {group: contributor}
+    template: ../_ejs/people.ejs
+    sort: false
+---
+
+The PLN-team brings together researchers, engineers and students, originally from [MIA Paris-Saclay](https://mia-ps.inrae.fr) and [MaIAGE](https://maiage.inrae.fr), who develop multivariate Poisson lognormal models and apply them to the life sciences.
+
+## Core team
+
+::: {#core}
+:::
+
+## PhD students
+
+::: {#phd}
+:::
+
+## Other contributors
+
+::: {#contributor}
+:::
+
+The full list of code contributors is on GitHub, for [PLNmodels](https://github.com/PLN-team/PLNmodels/graphs/contributors) and [pyPLNmodels](https://github.com/PLN-team/pyPLNmodels/graphs/contributors).
+
+## Master internships
+
+| Year | Student | Subject | Supervision |
+|------|---------|---------|-------------|
+| 2026 | Nestor Ngalala Manguitini | Zero-inflated multivariate lognormal model with clustering in the fixed effects | J. Chiquet, J. Tous |
+| 2023 | Camille Mondon (ENS Ulm) | Poisson log-normal estimation with dependency between sites | J. Chiquet, M. Mariadassou |
+| 2023 | Khaled Bougila (ENSTA) | Characterization of multiple stress in plants by joint analysis of omics data with Poisson lognormal models | N. Jouvin, J. Chiquet |
+| 2021 | Bastien Batardière (Paris-Dauphine, MVA) | Multivariate Poisson lognormal models: optimization, inference and applications in high dimension | J. Chiquet, J. Kwon, L. Sansonnet |
+
+: {tbl-colwidths="[8,24,43,25]"}
+
+## Projects
+
+These projects partially supported the development of the models and their applications.
+
+| Project | Period | Funding | Subject |
+|---------|--------|---------|---------|
+| Behind the Count'her | 2023–2024 | INRAE metaprogram DIGIT-BIO | Estimation of genetic parameters for high-dimensional count data with the PLN model |
+| [SingleStatOmics](https://anr-singlestatomics.pages.math.cnrs.fr/) | 2019–2024 | ANR | Statistics, machine learning and optimal transport for single-cell genomics |
+| [EcoNet](https://cmatias.perso.math.cnrs.fr/ANR_EcoNet.html) | 2019–2023 | ANR | Statistical modelling of ecological networks |
+| [NGB](https://anr.fr/Project-ANR-17-CE32-0011) | 2018–2022 | ANR | Next-generation biomonitoring of change in ecosystem structure and function |
+| KineTicks | 2019–2020 | INRAE metaprogram MEM | Dynamics of the *Ixodes ricinus* microbiome and its influence on pathogens |
+| Learn-Biocontrol | 2017–2018 | INRAE metaprogram MEM | Learning ecological networks from metabarcoding data, with application to biological control |
+
+: {tbl-colwidths="[20,12,23,45]"}

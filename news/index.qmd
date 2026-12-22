@@ -1,0 +1,12 @@
+---
+title: "News"
+aliases:
+  - /blog/
+listing:
+  contents: posts
+  type: default
+  sort: "date desc"
+  fields: [date, title, description]
+  date-format: "MMMM YYYY"
+  feed: true
+---

@@ -1,0 +1,7 @@
+---
+title: "The zero-inflated PLN model published in Statistics and Computing"
+date: 2025-09-01
+description: "A PLN model for data with excess zeros."
+---
+
+The article by Bastien Batardière and co-authors introducing the zero-inflated PLN model is out in [Statistics and Computing](https://doi.org/10.1007/s11222-025-10729-0). The model is available in PLNmodels with the function `ZIPLN()`, and in pyPLNmodels.

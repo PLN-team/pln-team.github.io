@@ -1,0 +1,62 @@
+---
+title: "Case studies"
+description: "Full analyses of real data sets, from the biological question to the interpretation"
+---
+
+The vignettes of the package show how to use each function. The case studies follow a question through a complete analysis: choice of the model, checks, interpretation and limits.
+
+::: {.callout-note}
+These case studies are being written. The data sets and the articles below are already available.
+:::
+
+:::: {.grid}
+
+::: {.g-col-12 .g-col-md-4}
+::: {.door}
+### Oak powdery mildew
+
+[In preparation]{.status}
+
+**Which microbes are associated with the pathogen on oak leaves?**
+
+116 leaves from three trees, 114 bacteria and fungi, including the pathogen *Erysiphe alphitoides*.
+
+Models: PLN, PLN-PCA, PLN-network.
+
+[Original study](https://doi.org/10.1007/s00248-016-0777-x) · data set `oaks` in PLNmodels
+:::
+:::
+
+::: {.g-col-12 .g-col-md-4}
+::: {.door}
+### Microbiota of dairy cows
+
+[In preparation]{.status}
+
+**Is a microbe absent, or just not detected?**
+
+880 samples from 45 cows, 4 body sites followed over lactation, 259 taxa and 90% of zeros.
+
+Models: PLN, ZIPLN.
+
+[Original study](https://doi.org/10.1186/s42523-023-00252-w) · data set `microcosm` in PLNmodels
+:::
+:::
+
+::: {.g-col-12 .g-col-md-4}
+::: {.door}
+### Freshwater fish of Trinidad
+
+[In preparation]{.status}
+
+**How do zeros change the network of associations between species?**
+
+Tropical freshwater fish communities, observed in the rivers of Trinidad.
+
+Models: PLN-network, ZIPLN-network.
+
+[Article in *Ecological Monographs*](https://doi.org/10.1002/ecm.70097)
+:::
+:::
+
+::::

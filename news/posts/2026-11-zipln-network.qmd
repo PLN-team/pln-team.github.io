@@ -1,0 +1,9 @@
+---
+title: "ZIPLN-network published in Ecological Monographs"
+date: 2026-11-01
+description: "Accounting for zero-inflation improves the networks inferred from community data."
+---
+
+The article by Jeanne Tous and co-authors on zero-inflated joint species distribution models is out in [Ecological Monographs](https://doi.org/10.1002/ecm.70097).
+
+Simulations show that ignoring zero-inflation can significantly bias partial-correlation networks inferred from community data, and that the ZIPLN-network model counterbalances this effect. The approach is illustrated on tropical freshwater fish communities. It is available in PLNmodels with the function `ZIPLNnetwork()`.

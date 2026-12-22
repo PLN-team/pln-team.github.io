@@ -1,0 +1,64 @@
+project:
+  type: website
+  output-dir: public
+  render:
+    - "*.qmd"
+    - "**/*.qmd"
+
+execute:
+  freeze: auto      # fits run locally; GitHub only renders the frozen results
+
+website:
+  title: "PLN-team"
+  description: "Poisson lognormal models for the joint analysis of count data in ecology, microbiology and genomics"
+  site-url: https://pln-team.github.io
+  repo-url: https://github.com/PLN-team/pln-team.github.io
+  repo-branch: master
+  repo-actions: [issue]
+  favicon: images/logo.png
+  open-graph: true
+  twitter-card: true
+  search: true
+  back-to-top-navigation: true
+  navbar:
+    logo: images/logo.png
+    logo-alt: PLNmodels logo
+    title: "PLN-team"
+    left:
+      - text: Get started
+        menu:
+          - text: First analysis
+            href: get-started/index.qmd
+          - text: Which model for my question?
+            href: get-started/which-model.qmd
+          - text: Learning resources
+            href: get-started/resources.qmd
+      - text: Case studies
+        href: case-studies/index.qmd
+      - text: Publications
+        href: publications/index.qmd
+      - text: Team & projects
+        href: team/index.qmd
+      - text: News
+        href: news/index.qmd
+    right:
+      - text: Documentation
+        menu:
+          - text: PLNmodels (R)
+            href: https://pln-team.github.io/PLNmodels/
+          - text: pyPLNmodels (Python)
+            href: https://pln-team.github.io/pyPLNmodels/
+      - icon: github
+        href: https://github.com/PLN-team
+        aria-label: PLN-team on GitHub
+  page-footer:
+    left: "PLN-team"
+    center: "Questions and bug reports: [GitHub issues](https://github.com/PLN-team/PLNmodels/issues)"
+    right: "Built with [Quarto](https://quarto.org)"
+
+format:
+  html:
+    theme: [cosmo, theme.scss]
+    toc: true
+    link-external-newwindow: true
+    code-copy: true

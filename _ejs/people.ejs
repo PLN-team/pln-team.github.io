@@ -1,0 +1,15 @@
+```{=html}
+<div class="people-grid list">
+<% for (const p of items) { %>
+<div class="person" <%= metadataAttrs(p) %>>
+<img src="<%- p.photo %>" alt="<%= p.title %>">
+<div>
+<div class="name"><%= p.title %></div>
+<div class="role"><%= p.role %></div>
+<p><%= p.bio %></p>
+<div class="links"><% (p.links || []).forEach((l, i) => { %><%= i ? " · " : "" %><a href="<%- l.href %>"><%= l.text %></a><% }) %></div>
+</div>
+</div>
+<% } %>
+</div>
+```

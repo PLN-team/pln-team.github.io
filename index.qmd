@@ -1,0 +1,70 @@
+---
+pagetitle: "Poisson lognormal models for count data"
+toc: false
+page-layout: full
+listing:
+  id: latest
+  contents: news/posts
+  type: default
+  sort: "date desc"
+  date-format: "MMMM YYYY"
+  max-items: 3
+  fields: [date, title, description]
+  sort-ui: false
+  filter-ui: false
+---
+
+:::::: {.grid .hero}
+
+::: {.g-col-12 .g-col-md-9}
+# Understand how species vary together, from count data
+
+[Abundances of species, microbes or genes are counts: many zeros, a few huge values, unequal sampling efforts. **PLNmodels** analyses them jointly and as they are, without transforming them.]{.lead}
+
+[Get started](get-started/index.qmd){.btn .btn-primary role="button"} [Find the right model](get-started/which-model.qmd){.btn .btn-outline-primary role="button"}
+:::
+
+::: {.g-col-12 .g-col-md-3 .text-center}
+![](images/logo.png){fig-alt="Logo of PLNmodels"}
+:::
+
+::::::
+
+:::: {.grid}
+
+::: {.g-col-12 .g-col-md-4}
+::: {.door}
+### Account for what you know
+
+Site, treatment, season, sequencing depth: put the known effects in the model, and look at what remains.
+:::
+:::
+
+::: {.g-col-12 .g-col-md-4}
+::: {.door}
+### One framework, many questions
+
+Regression, PCA, networks, clustering, discriminant analysis, excess zeros: the same data and the same formula. [Choose a model](get-started/which-model.qmd)
+:::
+:::
+
+::: {.g-col-12 .g-col-md-4}
+::: {.door}
+### See it on real data
+
+Microbes on oak leaves, microbiota of dairy cows, fish of Trinidad. [Case studies](case-studies/index.qmd)
+:::
+:::
+
+::::
+
+## An example: microbes on oak leaves
+
+![Each point is a leaf, described by 114 bacteria and fungi. Left: the differences between the three trees hide the rest. Right: with the tree in the model, the variations within trees appear, partly related to the distance to the ground. Data from [Jakuschkin et al. (2016)](https://doi.org/10.1007/s00248-016-0777-x).](images/oaks-pca.png){fig-alt="Two PCA maps of 116 oak leaves, before and after correcting for the tree effect"}
+
+## Latest news
+
+::: {#latest}
+:::
+
+[All the news](news/index.qmd)

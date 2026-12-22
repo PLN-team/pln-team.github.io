@@ -1,0 +1,43 @@
+---
+title: "Learning resources"
+description: "Vignettes, notebooks, slides and articles to go further"
+aliases:
+  - /blog/2024/pln-learn/
+  - /blog/2024/pln-stateofther/
+  - /repositories/
+---
+
+## Documentation of the packages
+
+- **R**: the [PLNmodels website](https://pln-team.github.io/PLNmodels/) has a reference manual and one vignette per model. They show how to call each function, on small data sets.
+- **Python**: the [pyPLNmodels website](https://pln-team.github.io/pyPLNmodels/).
+
+## Articles to start with
+
+- The overview of the PLN framework, for ecologists: [Chiquet, Mariadassou and Robin (2021)](https://doi.org/10.3389/fevo.2021.588292).
+- Dimension reduction with PLN-PCA: [Chiquet, Mariadassou and Robin (2018)](https://doi.org/10.1214/18-AOAS1177).
+- Network inference with PLN-network: [Chiquet, Robin and Mariadassou (2019)](https://proceedings.mlr.press/v97/chiquet19a.html).
+- Excess zeros: [Batardière et al. (2025)](https://doi.org/10.1007/s11222-025-10729-0) for the model, [Tous et al. (2026)](https://doi.org/10.1002/ecm.70097) for networks.
+- The origin of the model: [Aitchison and Ho (1989)](https://www.jstor.org/stable/2336624).
+
+The other references are on the [publication page](../publications/index.qmd).
+
+## Book chapter and notebook
+
+The book *Statistical Approaches for Hidden Variables in Ecology* has a chapter on the PLN model ([English edition](https://doi.org/10.1002/9781119902799.ch8)). The [notebook of the chapter](https://oliviergimenez.github.io/code_livre_variables_cachees/chiquet.html), in French, reproduces the analysis.
+
+## Slides
+
+[Slides on the PLN models](https://pln-team.github.io/slideshow/) and on their implementation.
+
+## Workshops of the State of the R group
+
+Some of these pages are in French.
+
+- [Presentation of pyPLNmodels](https://stateofther.netlify.app/post/multivariatedata/), 2023.
+- [PLN regression as a new tidymodels model](https://stateofther.github.io/finistR2023/tidymodels_build_new_model.html), FinistR 2023.
+- PLN with other tools, FinistR 2023: [torch for R](https://stateofther.github.io/finistR2023/torch_R_PLN.html), [PyTorch](https://stateofther.github.io/finistR2023/torch_Python-PLN.html), [JAX](https://stateofther.github.io/finistR2023/jit-example-pln-jax.html).
+
+## Related software
+
+[colvR](https://cran.r-project.org/package=colvR), by Barbara Bricout, imputes missing counts with a PLN model with dimension reduction.

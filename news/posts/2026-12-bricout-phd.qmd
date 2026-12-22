@@ -1,0 +1,9 @@
+---
+title: "Barbara Bricout defends a PhD on incomplete count data"
+date: 2026-12-08
+description: "Statistical modelling of incomplete data for the monitoring of endangered waterbirds."
+---
+
+Congratulations to Barbara Bricout, who defended a PhD at Sorbonne Université on *Statistical modelling of incomplete data for the monitoring of endangered waterbirds*, supervised by Stéphane Robin and Sophie Donnet.
+
+The methods, which extend the Poisson lognormal model to count tables with missing data, are available in the R package [colvR](https://cran.r-project.org/package=colvR). See also the [preprints](../../publications/index.qmd#preprints).

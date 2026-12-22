@@ -1,0 +1,77 @@
+---
+title: "First analysis"
+description: "Install the package, format your data, fit a first model"
+bibliography: references.bib
+---
+
+## Install
+
+```r
+install.packages("PLNmodels")
+```
+
+PLNmodels is an R package. For Python, see [pyPLNmodels](https://pln-team.github.io/pyPLNmodels/).
+
+## Format your data
+
+You need two tables describing the same samples:
+
+- the **counts**, with one row per sample and one column per species (or taxon, or gene);
+- the **covariates**, with one row per sample: site, treatment, temperature...
+
+The row names must match between the two tables. `prepare_data()` joins them and computes an offset, which accounts for the sampling effort:
+
+```r
+my_data <- prepare_data(counts = my_counts, covariates = my_covariates)
+```
+
+The package can also import [biom files and phyloseq objects](https://pln-team.github.io/PLNmodels/articles/Import_data.html).
+
+## Fit a first model
+
+```{r}
+#| label: setup
+#| message: false
+library(PLNmodels)
+library(ggplot2)
+data(oaks)
+```
+
+The `oaks` data set, provided with the package, gives the abundances of `r ncol(oaks$Abundance)` bacteria and fungi on `r nrow(oaks)` oak leaves, collected on three trees [@jakuschkin2016]. It is already formatted.
+
+How do the microbial communities vary from leaf to leaf? A PCA gives a first picture. The formula says that the abundances depend on the tree, and that sequencing depths differ between samples:
+
+```{r}
+#| label: fit
+#| results: hide
+#| message: false
+fits <- PLNPCA(Abundance ~ 0 + tree + offset(log(Offset)),
+               data = oaks, ranks = seq(5, 35, by = 5))
+best <- getBestModel(fits)
+```
+
+`PLNPCA()` fits one model per number of axes in `ranks`, and `getBestModel()` keeps the best one: here, `r best$rank` axes. If the best number is the largest you tried, try larger ones.
+
+```{r}
+#| label: fig-pca
+#| fig-cap: "PCA of the leaf microbiota, once the differences between trees are removed. Each point is a leaf."
+#| fig-width: 7
+#| fig-height: 4.5
+factoextra::fviz_pca_ind(
+  best, geom = "point", col.ind = oaks$distTOground, title = ""
+) +
+  scale_color_viridis_c("Distance to\nground (cm)", end = 0.95)
+```
+
+As the effect of the tree is in the model, the map shows the variations within trees. Here, we coloured the leaves by their distance to the ground.
+
+## Next steps
+
+- [Which model for my question?](which-model.qmd)
+- [Case studies](../case-studies/index.qmd): full analyses of real data sets.
+- [Vignettes of the package](https://pln-team.github.io/PLNmodels/): each function in detail.
+
+## Reference
+
+::: {#refs}
+:::

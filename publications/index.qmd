@@ -1,0 +1,29 @@
+---
+title: "Publications"
+description: "Methods, applications and software around the Poisson lognormal model"
+filters: [../_filters/publications.lua]
+---
+
+To cite the R package, see `citation("PLNmodels")`: the reference article is the overview published in *Frontiers in Ecology and Evolution* (2021). All the references below are available as a [BibTeX file](publications.bib).
+
+Have you used a PLN model in a published study? [Tell us](https://github.com/PLN-team/PLNmodels/issues), we will add it to the list of applications.
+
+## Methods
+
+::: {.pub-list keyword="method"}
+:::
+
+## Applications
+
+::: {.pub-list keyword="application"}
+:::
+
+## Software
+
+::: {.pub-list keyword="software"}
+:::
+
+## Preprints
+
+::: {.pub-list keyword="preprint"}
+:::

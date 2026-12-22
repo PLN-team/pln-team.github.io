@@ -1,0 +1,68 @@
+- title: Julien Chiquet
+  group: core
+  photo: ../images/people/julien_chiquet.jpg
+  role: Senior researcher, INRAE, UMR MIA Paris-Saclay
+  bio: Statistical learning. Maintainer of PLNmodels.
+  links:
+    - {text: Web page, href: "https://jchiquet.github.io"}
+    - {text: ORCID, href: "https://orcid.org/0000-0002-3629-3429"}
+    - {text: GitHub, href: "https://github.com/jchiquet"}
+- title: Mahendra Mariadassou
+  group: core
+  photo: ../images/people/mahendra_mariadassou.png
+  role: Research scientist, INRAE, MaIAGE and Migale bioinformatics facility
+  bio: Statistical methods for omics data, metabarcoding and metagenomics, with applications in microbial ecology.
+  links:
+    - {text: Web page, href: "https://mahendra-mariadassou.github.io/"}
+    - {text: ORCID, href: "https://orcid.org/0000-0003-2986-354X"}
+    - {text: GitHub, href: "https://github.com/mahendra-mariadassou"}
+- title: Stéphane Robin
+  group: core
+  photo: ../images/people/stephane_robin.jpg
+  role: Professor, Sorbonne Université, LPSM
+  bio: Latent variable models, network models and change-point detection, with applications in life sciences and ecology.
+  links:
+    - {text: Web page, href: "https://scj-robin.github.io"}
+    - {text: ORCID, href: "https://orcid.org/0000-0003-1045-069X"}
+- title: Jeanne Tous
+  group: phd
+  photo: ../images/people/jeanne_tous.jpg
+  role: PhD, 2023–2026
+  bio: "Graphical and latent variable models for species community modelling in ecology: networks between groups of species, zero-inflated networks (ZIPLN-network)."
+- title: Barbara Bricout
+  group: phd
+  photo: ../images/people/barbara_bricout.jpg
+  role: PhD, Sorbonne Université, defended in December 2026
+  bio: "Statistical modelling of incomplete data for the monitoring of endangered waterbirds, supervised by Stéphane Robin and Sophie Donnet, with the Tour du Valat. Author of the R package colvR."
+  links:
+    - {text: colvR on CRAN, href: "https://cran.r-project.org/package=colvR"}
+- title: Bastien Batardière
+  group: phd
+  photo: ../images/people/bastien_batardiere.jpg
+  role: PhD, 2021–2024
+  bio: "Machine learning for multivariate analysis of high-dimensional count data, supervised by Julien Chiquet and Joon Kwon. Main author of pyPLNmodels."
+  links:
+    - {text: Web page, href: "https://bastien-mva.github.io/"}
+    - {text: ORCID, href: "https://orcid.org/0009-0001-3960-7120"}
+- title: Julie Aubert
+  group: contributor
+  photo: ../images/people/julie_aubert.jpg
+  role: Research engineer, INRAE, UMR MIA Paris-Saclay
+  bio: Statistical learning for ecology and life sciences, in particular omics data and microbial ecology.
+  links:
+    - {text: Web page, href: "https://julieaubert.github.io/myprowebsite/"}
+    - {text: ORCID, href: "https://orcid.org/0000-0001-5203-5748"}
+    - {text: GitHub, href: "https://github.com/julieaubert"}
+- title: François Gindraud
+  group: contributor
+  photo: ../images/people/francois_gindraud.jpg
+  role: Contributor to the PLNmodels code
+  bio: Co-author of the zero-inflated PLN model.
+- title: Julien Stoehr
+  group: contributor
+  photo: ../images/people/julien_stoehr.jpg
+  role: Associate professor, Université Paris-Dauphine, CEREMADE
+  bio: "Computational statistics: Monte Carlo methods for intractable likelihoods, applied to the inference of PLN models."
+  links:
+    - {text: Web page, href: "https://www.ceremade.dauphine.fr/~stoehr/"}
+    - {text: ORCID, href: "https://orcid.org/0000-0002-7813-0185"}
