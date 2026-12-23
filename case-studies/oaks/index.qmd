@@ -6,7 +6,10 @@ date: 2026-12-22
 image: ../../images/oaks-pca.png
 bibliography: references.bib
 number-sections: true
-code-fold: show
+code-fold: true
+code-summary: "Show the code"
+code-tools:
+  source: false
 execute:
   warning: false
   message: false
@@ -17,23 +20,37 @@ Powdery mildew is a common disease of oaks, caused by the fungus *Erysiphe alphi
 ::: {.callout-tip}
 ## Main results
 
-- The communities differ first **between trees**, then along the **height of the leaf**.
+- The communities differ first **between trees**, then along the **height of the leaf**. The fungi alone are enough to tell from which tree a leaf comes.
 - Ignoring the tree gives the pathogen 22 neighbours in the network. Most of them disappear once the tree and the height are in the model.
 - One association stands out: a **negative** one, with a fungus, `f_OTU_19`. It is stable across models and subsamples, but the susceptible tree alone is not enough to confirm it. The original study, with another method, also ranked it first among the negative associations. It remains a hypothesis to test, not the proof of an interaction.
 :::
 
 ```{r}
 #| label: setup
+#| code-fold: show
 library(PLNmodels)
 library(ggplot2)
 library(dplyr)
+library(patchwork)
 
 ## parallel fits: one thread per process
 RhpcBLASctl::blas_set_num_threads(1)
 options(mc.cores = 10)
-theme_set(theme_bw())
 
 data(oaks)
+```
+
+```{r}
+#| label: theme
+#| file: ../../R/theme-pln.R
+#| code-summary: "Show the code for the look of the figures"
+```
+
+```{r}
+#| label: look
+#| include: false
+theme_set(theme_pln())
+tree_cols <- c(susceptible = "#f47230", intermediate = "#00b894", resistant = "#257de0")
 ```
 
 ## The data
@@ -42,27 +59,44 @@ The table has `r nrow(oaks)` leaves and `r ncol(oaks$Abundance)` taxa: 66 bacter
 
 **Offset.** Bacteria and fungi were sequenced separately, and a leaf may have many reads for one and few for the other. The offset therefore depends on the leaf *and* on the type of microbe. It is provided in the column `Offset`.
 
-**The pathogen is mostly on one tree:**
+The position of each leaf is known, so that we can draw the three trees with their leaves:
 
 ```{r}
-#| label: fig-pathogen
-#| code-fold: true
-#| fig-cap: "Share of the pathogen among the fungal reads of each leaf."
-#| fig-height: 3
-#| fig-width: 7
+#| label: fig-trees
+#| fig-cap: "The three trees, with the leaves at their measured position: height, and distance to the trunk on the side of the branch (south-west or north-east). Size and colour: share of the pathogen among the fungal reads of the leaf. White: not detected."
+#| fig-width: 9
+#| fig-height: 4.6
 share <- function(taxon) oaks$Abundance[, taxon] / oaks$readsTOTfun
-ggplot(oaks, aes(tree, 100 * share("E_alphitoides"))) +
-  geom_jitter(aes(colour = distTOground), width = 0.15, height = 0) +
-  scale_colour_viridis_c("Distance to\nground (cm)", end = 0.95) +
-  labs(x = NULL, y = "E. alphitoides (% of reads)")
+leaves <- oaks[c("tree", "branch", "distTObase", "distTOtrunk", "distTOground", "orientation")] |>
+  mutate(x = ifelse(orientation == "SW", -1, 1) * distTOtrunk, y = distTOground,
+         pathogen = 100 * share("E_alphitoides")) |>
+  arrange(tree, branch, distTObase)
+draw_trees <- function(data) {
+  ggplot(data, aes(x, y)) +
+    annotate("segment", x = 0, xend = 0, y = 0, yend = 290, colour = "#b8a99a", linewidth = 3, lineend = "round") +
+    geom_path(aes(group = branch), colour = "#b8a99a", linewidth = 0.7) +
+    facet_wrap(~ tree, labeller = as_labeller(\(x) paste(tools::toTitleCase(x), "tree"))) +
+    scale_x_continuous(breaks = c(-200, 0, 200), labels = c("2 m SW", "trunk", "2 m NE")) +
+    scale_y_continuous(breaks = 0:2 * 100, labels = paste(0:2, "m")) +
+    labs(x = NULL, y = "Height above ground")
+}
+draw_trees(leaves) +
+  geom_point(data = \(d) filter(d, pathogen == 0), shape = 21, fill = "white", colour = ink2, size = 1.8) +
+  geom_point(aes(size = pathogen, fill = pathogen), \(d) filter(d, pathogen > 0),
+             shape = 21, colour = "white", stroke = 0.4) +
+  scale_size("E. alphitoides (% of the fungal reads)", range = c(2, 8.5), breaks = c(0.1, 1, 10, 25)) +
+  scale_fill_gradientn("E. alphitoides (% of the fungal reads)", colours = ramp_blue[-1], transform = "sqrt",
+                       breaks = c(0.1, 1, 10, 25), guide = "legend")
 ```
 
 ```{r}
 #| label: present
 present <- tapply(oaks$Abundance[, "E_alphitoides"] > 0, oaks$tree, sum)
+on_s <- oaks$tree == "susceptible"
+symptoms <- cor(share("E_alphitoides")[on_s], oaks$pmInfection[on_s], method = "spearman")
 ```
 
-It was detected on `r present["susceptible"]` leaves of the susceptible tree, `r present["intermediate"]` of the intermediate one and `r present["resistant"]` of the resistant one. Any microbe that also prefers the susceptible tree will look associated with the pathogen. This is the main trap of these data.
+**The pathogen is mostly on one tree.** It was detected on `r present["susceptible"]` leaves of the susceptible tree, `r present["intermediate"]` of the intermediate one and `r present["resistant"]` of the resistant one. On the susceptible tree, its share of the reads follows the area of the leaf with symptoms (rank correlation of `r sprintf("%.2f", symptoms)`): the sequences do reflect the disease. Any microbe that also prefers the susceptible tree will look associated with the pathogen. This is the main trap of these data.
 
 ## Which effects should be in the model?
 
@@ -70,6 +104,7 @@ We compare models with no covariate, with the tree, and with the tree and the he
 
 ```{r}
 #| label: models
+#| code-fold: show
 #| results: hide
 pln_0      <- PLN(Abundance ~ 1 + offset(log(Offset)), data = oaks)
 pln_tree   <- PLN(Abundance ~ 0 + tree + offset(log(Offset)), data = oaks)
@@ -80,7 +115,6 @@ zipln      <- ZIPLN(Abundance ~ 0 + tree + distTOground + offset(log(Offset)),
 
 ```{r}
 #| label: tbl-criteria
-#| code-fold: true
 #| tbl-cap: "Model comparison. In PLNmodels, the best model has the **largest** criterion."
 bind_rows(
   "No covariate" = pln_0$criteria, "Tree" = pln_tree$criteria,
@@ -101,6 +135,7 @@ bind_rows(
 
 ```{r}
 #| label: pca
+#| code-fold: show
 #| results: hide
 ranks    <- seq(10, 35, by = 5)
 pca_0    <- PLNPCA(Abundance ~ 1 + offset(log(Offset)), data = oaks, ranks = ranks) |>
@@ -111,31 +146,39 @@ pca_tree <- PLNPCA(Abundance ~ 0 + tree + offset(log(Offset)), data = oaks, rank
 
 ```{r}
 #| label: fig-pca
-#| code-fold: true
-#| fig-cap: "First two axes of the PCA, without (left) and with (right) the tree in the model."
+#| fig-cap: "First two axes of the PCA. Left: no covariate, one colour per tree. Right: tree in the model, the colour gives the height of the leaf."
 #| fig-width: 10
-#| fig-height: 4.3
-map <- function(model, title) {
+#| fig-height: 5
+map <- function(model, title, subtitle) {
   pct <- round(100 * model$percent_var)
   data.frame(x = model$scores[, 1], y = model$scores[, 2], oaks[c("tree", "distTOground")]) |>
-    ggplot(aes(x, y, colour = distTOground, shape = tree)) + geom_point(size = 2) +
-    scale_colour_viridis_c("Distance to\nground (cm)", end = 0.95) +
-    labs(title = title, shape = "Tree",
-         x = paste0("Axis 1 (", pct[1], "%)"), y = paste0("Axis 2 (", pct[2], "%)"))
+    ggplot(aes(x, y)) + labs(title = title, subtitle = subtitle,
+      x = paste0("Axis 1 (", pct[1], "%)"), y = paste0("Axis 2 (", pct[2], "%)"))
 }
-patchwork::wrap_plots(
-  map(pca_0, "No covariate"), map(pca_tree, "Tree in the model"), guides = "collect"
-)
+p1 <- map(pca_0, "No covariate", "The three trees stand apart")
+centres <- p1$data |> summarise(x = mean(x), y = mean(y), .by = tree)
+p1 <- p1 + stat_ellipse(aes(fill = tree), geom = "polygon", alpha = 0.1, level = 0.95) +
+  geom_point(aes(fill = tree), shape = 21, colour = "white", size = 3) +
+  geom_label(aes(label = tree), centres, fontface = "bold", linewidth = 0, fill = "#ffffffcc") +
+  scale_fill_manual(values = tree_cols, guide = "none")
+p2 <- map(pca_tree, "Tree in the model", "Axis 1 follows the height of the leaf") +
+  geom_point(aes(fill = distTOground), shape = 21, colour = "white", size = 3) +
+  scale_fill_gradientn("Height (cm)", colours = ramp_blue) +
+  theme(legend.position = "inside", legend.position.inside = c(1, 0), legend.justification = c(1, 0),
+        legend.direction = "horizontal", legend.title.position = "top", legend.key.height = unit(0.3, "cm"),
+        legend.background = element_rect(fill = "#ffffffcc", colour = NA))
+p1 + p2
 ```
 
 Without covariate, the map only shows the three trees. With the tree in the model, the first axis is related to the height of the leaf (correlation of `r sprintf("%.2f", abs(cor(pca_tree$scores[, 1], oaks$distTOground)))`): height matters, and we keep it in what follows.
 
-## Do the leaves form groups?
+## Do the leaves form groups by themselves?
 
 `PLNmixture()` looks for groups without knowing the trees.
 
 ```{r}
 #| label: mixture
+#| code-fold: show
 #| results: hide
 set.seed(1)
 mixtures <- PLNmixture(Abundance ~ 1 + offset(log(Offset)), data = oaks, clusters = 1:5)
@@ -143,11 +186,23 @@ groups   <- getBestModel(mixtures)
 ```
 
 ```{r}
-#| label: tbl-groups
-#| code-fold: true
-#| tbl-cap: "Groups found by the model, against the trees."
+#| label: fig-groups
+#| fig-cap: "Groups found by the model, drawn on the trees. The size gives the share of the pathogen."
+#| fig-width: 9
+#| fig-height: 4.6
 cl <- paste("Group", groups$memberships)
-knitr::kable(as.data.frame.matrix(table(cl, oaks$tree)))
+# colours follow the trees; the two groups of the susceptible tree are two shades of its colour
+main <- names(sort(tapply(-share("E_alphitoides")[on_s], cl[on_s], median)))
+group_cols <- c(setNames(c("#b8430c", "#f9b08a"), main),
+                setNames(tree_cols[2:3], sapply(names(tree_cols)[2:3], \(k) cl[oaks$tree == k][1])))
+group_labels <- setNames(c("susceptible tree, much pathogen", "susceptible tree, little pathogen",
+                           "intermediate tree", "resistant tree"), names(group_cols))
+leaves_cl <- mutate(leaves, group = factor(cl[match(rownames(leaves), rownames(oaks))], names(group_cols)))
+draw_trees(leaves_cl) +
+  geom_point(aes(size = pathogen, fill = group), shape = 21, colour = "white", stroke = 0.4) +
+  scale_size(range = c(2.6, 8.5), guide = "none") +
+  scale_fill_manual("Group found", values = group_cols, labels = group_labels,
+                    guide = guide_legend(override.aes = list(size = 4), nrow = 2))
 ```
 
 ```{r}
@@ -162,12 +217,150 @@ split <- data.frame(cl = cl[s], reads = oaks$Abundance[s, "E_alphitoides"], h = 
 
 The model recovers the three trees without error, and splits the susceptible tree in two. One half carries much more of the pathogen (median of `r split$reads[1]` reads per leaf, against `r split$reads[2]`), and its leaves are closer to the ground (median of `r round(split$h[1])` cm, against `r round(split$h[2])` cm).
 
+## Can we recognize the tree from its microbes?
+
+The mixture did not know the trees. We now ask the opposite question: knowing them, **which microbes tell them apart, and could we recognize the tree of a new leaf?** This is what the discriminant analysis does, with `PLNLDA()`:
+
+```{r}
+#| label: lda
+#| code-fold: show
+#| results: hide
+lda <- PLNLDA(Abundance ~ 0 + offset(log(Offset)), data = oaks, grouping = tree)
+fitted_tree <- predict(lda, newdata = oaks, type = "response")
+```
+
+On the leaves used to fit it, the model finds the right tree `r round(100 * mean(fitted_tree == oaks$tree))`% of the time. **This number is worthless**: with almost as many taxa as leaves, the model would also recognize trees drawn at random. A fair test is to predict leaves that the model has never seen. As leaves of the same branch look alike, we set aside **a whole branch at a time**, fit the model on the 11 others, and predict the leaves of this branch.
+
+```{r}
+#| label: lda-cv
+#| results: hide
+branch <- paste(oaks$tree, oaks$branch)
+seen_by_tree <- apply(oaks$Abundance > 0, 2, tapply, oaks$tree, mean)
+taxa <- colnames(oaks$Abundance)
+sets <- list(
+  "All taxa"                      = taxa,
+  "Without the pathogen"          = setdiff(taxa, "E_alphitoides"),
+  "Other fungi only"              = grep("^f_", taxa, value = TRUE),
+  "Bacteria only"                 = grep("^b_", taxa, value = TRUE),
+  "Fungi seen on the three trees" = setdiff(taxa[apply(seen_by_tree, 2, min) >= 0.25 & grepl("^f_", taxa)], "E_alphitoides")
+)
+predict_branch <- function(b, taxa, tree) {  # log-odds of the true tree against the best other one
+  pick <- function(rows) {
+    d <- data.frame(row.names = rownames(oaks)[rows])
+    d$Abundance <- oaks$Abundance[rows, taxa]
+    d$Offset <- oaks$Offset[rows, taxa]
+    d
+  }
+  out <- branch == b
+  known <- tree[!out]
+  fit <- PLNLDA(Abundance ~ 0 + offset(log(Offset)), data = pick(!out), grouping = known,
+                control = PLNLDA_param(trace = 0))
+  post <- predict(fit, newdata = pick(out), type = "posterior")
+  truth <- cbind(seq_len(sum(out)), match(tree[out], colnames(post)))
+  own <- post[truth]
+  post[truth] <- -Inf
+  data.frame(leaf = which(out), tree = tree[out], margin = own - apply(post, 1, max))
+}
+jobs <- expand.grid(b = unique(branch), set = names(sets), stringsAsFactors = FALSE)
+cv <- parallel::mclapply(seq_len(nrow(jobs)), function(i)
+  data.frame(set = jobs$set[i], predict_branch(jobs$b[i], sets[[jobs$set[i]]], oaks$tree))) |> bind_rows()
+accuracy <- tapply(cv$margin > 0, cv$set, mean)
+
+# the same with the trees exchanged at random between branches
+set.seed(1)
+random <- parallel::mclapply(1:20, function(k) {
+  fake <- setNames(sample(rep(levels(oaks$tree), each = 4)), unique(branch))
+  fake <- factor(fake[branch], levels(oaks$tree))
+  fit <- PLNLDA(Abundance ~ 0 + offset(log(Offset)), data = oaks, grouping = fake, control = PLNLDA_param(trace = 0))
+  c(fitted = mean(predict(fit, newdata = oaks, type = "response") == fake),
+    new = mean(bind_rows(lapply(unique(branch), predict_branch, taxa, fake))$margin > 0))
+})
+random <- rowMeans(do.call(cbind, random))
+```
+
+```{r}
+#| label: fig-lda
+#| fig-cap: "Prediction of the tree for leaves from a branch the model has not seen. One point per leaf: to the right of the line, the right tree is the most probable. Percentages: leaves assigned to the right tree."
+#| fig-width: 9
+#| fig-height: 4.8
+labels <- data.frame(set = names(accuracy), text = paste0(round(100 * accuracy), "%"))
+order_sets <- rev(names(sets))
+set.seed(1)
+ggplot(cv, aes(margin, factor(set, order_sets))) +
+  geom_vline(xintercept = 0, colour = ink2, linetype = "dashed") +
+  geom_point(aes(fill = tree), shape = 21, colour = "white", size = 2.4,
+             position = position_jitter(height = 0.22, width = 0)) +
+  geom_text(aes(x = Inf, label = text), labels, hjust = 0, fontface = "bold", size = 4.5) +
+  scale_x_continuous(transform = scales::pseudo_log_trans(1), breaks = c(-100, -10, 0, 10, 100, 1000)) +
+  scale_fill_manual("True tree", values = tree_cols, guide = guide_legend(override.aes = list(size = 4))) +
+  coord_cartesian(clip = "off") + labs(x = "Log-odds of the right tree against the best other one", y = NULL) +
+  theme(plot.margin = margin(5, 45, 5, 5), axis.text.y = element_text(colour = ink, size = 11))
+```
+
+```{r}
+#| label: check-lda
+#| include: false
+stopifnot(accuracy[c("All taxa", "Without the pathogen", "Other fungi only")] == 1,
+          accuracy["Bacteria only"] > 0.5, accuracy["Bacteria only"] < 0.75,
+          random["fitted"] > 0.95, random["new"] < 0.4)
+```
+
+- **Each tree has its own microbes.** Every leaf is assigned to the right tree, even without the pathogen.
+- **The signature is in the fungi.** The bacteria alone find the right tree for `r round(100 * accuracy["Bacteria only"])`% of the leaves, better than chance (about 33%) but far from the fungi.
+- **The test is fair.** With trees exchanged at random between branches, the model still "recognizes" `r round(100 * random["fitted"])`% of the leaves used to fit it, but only `r round(100 * random["new"])`% of the new ones.
+
+**Which taxa make the difference?** We rank them by the distance between the means of the trees in the model, compared with the variability inside a tree, and go back to the reads:
+
+```{r}
+#| label: fig-signature
+#| fig-cap: "The 20 taxa that best separate the trees. One column per leaf, grouped by branch. White: no read."
+#| fig-width: 9.5
+#| fig-height: 5.6
+spread <- apply(lda$group_means, 1, \(x) diff(range(x))) / sqrt(diag(lda$model_par$Sigma))
+best <- names(sort(spread, decreasing = TRUE))[1:20]
+centre <- c(0, 0.5, 1) %*% seen_by_tree[levels(oaks$tree), best] / colSums(seen_by_tree[, best])
+best <- best[order(centre, decreasing = TRUE)]
+rel <- 100 * oaks$Abundance[, best] / oaks$Offset[, best]
+data.frame(leaf = rep(factor(seq_len(nrow(oaks)), order(oaks$tree, oaks$branch, oaks$leafNo)), 20),
+           tree = rep(oaks$tree, 20), taxon = rep(factor(best, best), each = nrow(oaks)), rel = c(rel)) |>
+  mutate(rel = ifelse(rel == 0, NA, rel)) |>
+  ggplot(aes(leaf, taxon, fill = rel)) + geom_tile() +
+  facet_grid(~ tree, scales = "free_x", space = "free_x",
+             labeller = as_labeller(\(x) paste(tools::toTitleCase(x), "tree"))) +
+  scale_fill_gradientn("Share of the reads (%, log scale)", colours = ramp_blue, transform = "log10",
+                       na.value = "white", breaks = c(0.1, 1, 10), labels = c("0.1", "1", "10")) +
+  labs(x = "Leaves", y = NULL) + theme_pln(grid = "") +
+  theme(axis.text.x = element_blank(), panel.spacing = unit(0.5, "lines"),
+        panel.border = element_rect(colour = grid_col, fill = NA),
+        legend.key.width = unit(1.2, "cm"), legend.key.height = unit(0.3, "cm"))
+```
+
+Some fungi are present on all or almost all the leaves of one tree and on none of another: `f_OTU_46` and `f_OTU_1011` on the intermediate tree only, `f_OTU_1090` on the resistant one, `f_OTU_579` on the susceptible one. These siblings grow within five metres of each other, so that this contrast is striking. But presence is not the only clue: with the `r length(sets[["Fungi seen on the three trees"]])` fungi found on at least a quarter of the leaves of *each* tree, the model still finds the right tree for `r round(100 * accuracy["Fungi seen on the three trees"])`% of the leaves.
+
+```{r}
+#| label: check-signature
+#| include: false
+stopifnot(seen_by_tree["intermediate", c("f_OTU_46", "f_OTU_1011")] == 1,
+          seen_by_tree[c("susceptible", "resistant"), c("f_OTU_46", "f_OTU_1011")] == 0,
+          seen_by_tree["resistant", "f_OTU_1090"] > 0.9, seen_by_tree[1:2, "f_OTU_1090"] == 0,
+          seen_by_tree["susceptible", "f_OTU_579"] > 0.9, seen_by_tree[2:3, "f_OTU_579"] == 0,
+          c("f_OTU_46", "f_OTU_1011", "f_OTU_1090", "f_OTU_579") %in% best, accuracy[["Fungi seen on the three trees"]] > 0.9)
+```
+
+The log-odds are often above 100, which would mean absolute certainty. The model is overconfident, as it takes its parameters for exact: trust the share of correct predictions, not the probabilities.
+
+::: {.callout-important}
+## The tree, not its resistance
+The model recognizes *these three trees*. There is only one tree per level of susceptibility: we cannot say whether these fungi are related to the resistance to the disease, to the genotype of the tree, or to the way the leaves of each tree were handled. To predict the susceptibility, we would need several trees per level, and to set aside whole trees instead of branches.
+:::
+
 ## Which taxa respond to height?
 
 With almost as many taxa as leaves, we estimate the uncertainty with the jackknife, as recommended in the package.
 
 ```{r}
 #| label: height
+#| code-fold: show
 #| results: hide
 effects <- test_coefficients(pln_height, estimator = "jackknife") |>
   filter(covariate == "distTOground", n_nonzero >= 10) |>
@@ -180,18 +373,23 @@ effects <- test_coefficients(pln_height, estimator = "jackknife") |>
 
 ```{r}
 #| label: fig-height
-#| code-fold: true
 #| fig-cap: "Effect of the height on each taxon: factor by which its abundance is multiplied when going up by one metre, with 95% confidence intervals. Taxa significant at a false discovery rate of 5%."
-#| fig-height: 6.5
-#| fig-width: 7
+#| fig-height: 7
+#| fig-width: 8
+type_cols <- c(Bacterium = "#257de0", Fungus = "#f47230", Pathogen = "#191919")
 effects |> filter(q < 0.05) |>
-  ggplot(aes(exp(100 * estimate), reorder(species, estimate), colour = type)) +
-  geom_vline(xintercept = 1, colour = "grey60") +
-  geom_pointrange(aes(xmin = exp(100 * (estimate - 1.96 * std.error)),
-                      xmax = exp(100 * (estimate + 1.96 * std.error))), size = 0.2) +
-  scale_x_log10() + scale_colour_manual(NULL, values = c(Bacterium = "#1f6f9f", Fungus = "#c4601d", Pathogen = "black")) +
-  labs(x = "Multiplicative effect of +1 m (log scale)", y = NULL) +
-  theme(axis.text.y = element_text(size = 6))
+  mutate(side = ifelse(estimate > 0, "More abundant higher up", "More abundant near the ground"),
+         side = factor(side, c("More abundant higher up", "More abundant near the ground"))) |>
+  ggplot(aes(exp(100 * estimate), reorder(species, estimate))) +
+  geom_vline(xintercept = 1, colour = ink2, linetype = "dashed") +
+  geom_linerange(aes(xmin = exp(100 * (estimate - 1.96 * std.error)),
+                     xmax = exp(100 * (estimate + 1.96 * std.error)), colour = type), linewidth = 0.8, alpha = 0.45) +
+  geom_point(aes(fill = type), shape = 21, colour = "white", size = 3) +
+  facet_grid(side ~ ., scales = "free_y", space = "free_y") +
+  scale_x_log10(breaks = c(0.01, 0.1, 1, 10, 100), labels = c("÷ 100", "÷ 10", "no effect", "× 10", "× 100")) +
+  scale_colour_manual(NULL, values = type_cols) + scale_fill_manual(NULL, values = type_cols) +
+  labs(x = "Effect of +1 m (log scale)", y = NULL) +
+  theme(axis.text.y = element_text(size = 7.5), strip.text.y = element_text(angle = -90, hjust = 0.5))
 ```
 
 `r sum(effects$q < 0.05)` taxa out of `r nrow(effects)` respond to height, in both directions. `f_OTU_19`, which we will meet again below, has the strongest increase with height. These intervals treat the leaves as independent, although leaves of the same branch look alike: they are probably too narrow.
@@ -202,6 +400,7 @@ In the network, two taxa are linked if they vary together once the covariates *a
 
 ```{r}
 #| label: networks
+#| code-fold: show
 #| results: hide
 formulas <- list(
   "No covariate"         = Abundance ~ 1 + offset(log(Offset)),
@@ -211,7 +410,10 @@ formulas <- list(
 )
 paths    <- lapply(formulas, PLNnetwork, data = oaks)
 networks <- lapply(paths, getBestModel, "BIC")
+```
 
+```{r}
+#| label: neighbours
 partial_cor <- function(net) {
   P <- -cov2cor(net$model_par$Omega)
   diag(P) <- 0
@@ -226,7 +428,6 @@ stopifnot(length(neighbours[[1]]) == 22) # number quoted in the summary
 
 ```{r}
 #| label: tbl-neighbours
-#| code-fold: true
 #| tbl-cap: "Neighbours of the pathogen in the network selected by BIC, with their partial correlation."
 data.frame(
   Model = names(networks),
@@ -245,26 +446,34 @@ The original study gives a name to some of these taxa: `f_OTU_1278` is close to 
 
 ```{r}
 #| label: fig-network
-#| code-fold: true
-#| fig-cap: "Neighbourhood of the pathogen, up to two edges away (model with tree and height). Red: positive partial correlation, blue: negative. Width: strength of the association."
-#| fig-width: 7
-#| fig-height: 5.5
+#| fig-cap: "Neighbourhood of the pathogen, up to two edges away (model with tree and height). Width: strength of the partial correlation."
+#| fig-width: 8.5
+#| fig-height: 6.4
 P <- partial_cor(networks[["Tree + height"]])
 P[abs(P) < 1e-6] <- 0
 g <- igraph::graph_from_adjacency_matrix(P, mode = "undirected", weighted = TRUE)
 g <- igraph::make_ego_graph(g, order = 2, nodes = "E_alphitoides")[[1]]
-w <- igraph::E(g)$weight
-v <- igraph::V(g)$name
 set.seed(3)
-xy <- igraph::layout_with_kk(g, weights = rep(1, length(w)))
-par(mar = c(0, 0, 0, 0))
-plot(g, layout = xy, edge.width = 1 + 12 * abs(w),
-     edge.color = ifelse(w > 0, "#c0392b", "#2471a3"),
-     vertex.size = ifelse(v == "E_alphitoides", 10, 6), vertex.frame.color = NA,
-     vertex.color = ifelse(v == "E_alphitoides", "black", ifelse(startsWith(v, "f"), "#e59866", "#7fb3d5")),
-     vertex.label.dist = 1.1, vertex.label.color = "black", vertex.label.cex = 0.75, vertex.label.family = "sans")
-legend("bottomleft", c("Pathogen", "Fungus", "Bacterium"), pch = 19,
-       col = c("black", "#e59866", "#7fb3d5"), bty = "n")
+xy <- igraph::layout_with_kk(g, weights = rep(1, igraph::ecount(g)))
+nodes <- data.frame(x = xy[, 1], y = xy[, 2], name = igraph::V(g)$name) |>
+  mutate(type = case_when(name == "E_alphitoides" ~ "Pathogen", startsWith(name, "f") ~ "Fungus", TRUE ~ "Bacterium"),
+         near = name %in% c("E_alphitoides", names(which(P["E_alphitoides", ] != 0))))
+ends <- igraph::as_edgelist(g, names = FALSE)
+edges <- data.frame(nodes[ends[, 1], c("x", "y")], xend = nodes$x[ends[, 2]], yend = nodes$y[ends[, 2]],
+                    w = igraph::E(g)$weight,
+                    near = nodes$name[ends[, 1]] == "E_alphitoides" | nodes$name[ends[, 2]] == "E_alphitoides")
+ggplot(nodes, aes(x, y)) +
+  geom_segment(aes(xend = xend, yend = yend, linewidth = abs(w), colour = ifelse(w > 0, "Positive", "Negative"),
+                   alpha = near), edges, lineend = "round") +
+  geom_point(aes(fill = type, size = type == "Pathogen"), shape = 21, colour = "white", stroke = 1) +
+  ggrepel::geom_text_repel(aes(label = name, fontface = ifelse(near, "bold", "plain")), size = 3.4,
+                           colour = ink, point.size = ifelse(nodes$type == "Pathogen", 11, 5), box.padding = 0.3,
+                           min.segment.length = Inf, seed = 1) +
+  scale_linewidth(range = c(0.4, 4), guide = "none") + scale_alpha_manual(values = c(0.4, 1), guide = "none") +
+  scale_size_manual(values = c(5, 9), guide = "none") +
+  scale_colour_manual("Association", values = c(Positive = col_pos, Negative = col_neg)) +
+  scale_fill_manual("Taxon", values = type_cols, guide = guide_legend(override.aes = list(size = 4))) +
+  coord_equal(clip = "off") + theme_void(base_size = 12) + theme(legend.position = "bottom")
 ```
 
 ## Can we trust this association?
@@ -286,14 +495,20 @@ frequency <- lapply(paths[2:4], function(path) {
 ```
 
 ```{r}
-#| label: tbl-stability
-#| code-fold: true
-#| tbl-cap: "Share of the subsamples in which a taxon is linked to the pathogen (the five most frequent taxa)."
-tab <- tidyr::pivot_wider(frequency, names_from = model, values_from = Prob) |>
-  mutate(m = (`Tree` + `Tree + height` + `Tree + height by tree`) / 3) |>
-  slice_max(m, n = 5, with_ties = FALSE) |> select(-m)
-tab |> mutate(across(-taxon, \(x) paste0(round(100 * x), "%"))) |>
-  knitr::kable(col.names = c("Taxon", names(tab)[-1]), align = "lrrr")
+#| label: fig-stability
+#| fig-cap: "Share of the subsamples in which a taxon is linked to the pathogen (the six most frequent taxa)."
+#| fig-width: 9
+#| fig-height: 2.9
+top <- frequency |> summarise(m = sum(Prob) / 3, .by = taxon) |> slice_max(m, n = 6, with_ties = FALSE)
+frequency |> filter(taxon %in% top$taxon) |>
+  mutate(taxon = factor(taxon, rev(top$taxon)), model = factor(model, names(formulas)[2:4])) |>
+  ggplot(aes(Prob, taxon)) +
+  geom_segment(aes(x = 0, xend = Prob, colour = taxon == "f_OTU_19"), linewidth = 1) +
+  geom_point(aes(fill = taxon == "f_OTU_19"), shape = 21, size = 4, colour = "white") + facet_wrap(~ model) +
+  scale_colour_manual(values = c("#c2c2c2", "#f47230"), guide = "none") +
+  scale_fill_manual(values = c("#c2c2c2", "#f47230"), guide = "none") +
+  scale_x_continuous(labels = scales::percent, limits = c(0, 1.02), breaks = c(0, 0.5, 1)) +
+  labs(x = "Subsamples with this edge", y = NULL) + theme_pln(grid = "x")
 ```
 
 `f_OTU_19` stands out, whatever the model.
@@ -302,15 +517,17 @@ tab |> mutate(across(-taxon, \(x) paste0(round(100 * x), "%"))) |>
 
 ```{r}
 #| label: fig-raw
-#| code-fold: true
 #| fig-cap: "Shares of the pathogen and of `f_OTU_19` among the fungal reads of each leaf (half a read added to each count, for the log scale)."
-#| fig-width: 9
-#| fig-height: 3.3
-rel <- function(taxon) 100 * (oaks$Abundance[, taxon] + 0.5) / oaks$readsTOTfun
-ggplot(oaks, aes(rel("f_OTU_19"), rel("E_alphitoides"), colour = distTOground)) +
-  geom_point() + facet_wrap(~ tree) + scale_x_log10() + scale_y_log10() +
-  scale_colour_viridis_c("Distance to\nground (cm)", end = 0.95) +
-  labs(x = "f_OTU_19 (% of reads)", y = "E. alphitoides (% of reads)")
+#| fig-width: 9.5
+#| fig-height: 4
+rel1 <- function(taxon) 100 * (oaks$Abundance[, taxon] + 0.5) / oaks$readsTOTfun
+percent <- function(x) paste0(format(x, drop0trailing = TRUE, trim = TRUE, scientific = FALSE), "%")
+ggplot(oaks, aes(rel1("f_OTU_19"), rel1("E_alphitoides"))) +
+  geom_point(aes(fill = distTOground), shape = 21, colour = "white", size = 3) +
+  facet_wrap(~ tree, labeller = as_labeller(\(x) paste(tools::toTitleCase(x), "tree"))) +
+  scale_x_log10(labels = percent) + scale_y_log10(labels = percent) +
+  scale_fill_gradientn("Height (cm)", colours = ramp_blue) +
+  labs(x = "f_OTU_19", y = "E. alphitoides") + theme(legend.key.width = unit(1.2, "cm"), legend.key.height = unit(0.3, "cm"))
 ```
 
 **Does it hold on the susceptible tree alone?** This is the hardest test, with 39 leaves only.
@@ -334,7 +551,6 @@ alone <- lapply(
 
 ```{r}
 #| label: tbl-alone
-#| code-fold: true
 #| tbl-cap: "Neighbours of the pathogen on the susceptible tree alone, with their partial correlation."
 data.frame(names(alone), sapply(alone, function(x) paste0(names(x), " (", sprintf("%.2f", x), ")", collapse = ", "))) |>
   knitr::kable(row.names = FALSE, col.names = c("Covariates", "Neighbours of the pathogen"))
@@ -363,16 +579,17 @@ Both analyses use the same leaves: their agreement shows that the result does no
 ## What we can conclude, and what we cannot
 
 - **A candidate.** `f_OTU_19` is less abundant where the pathogen is more abundant, beyond the effects of the tree and of the height estimated on all leaves. It could compete with the pathogen, suffer from it, or prefer leaves with other conditions that were not measured. The first step would be to identify it, the second to test it on living leaves, since the pathogen cannot grow without its host.
-- **Nothing on resistance.** There is one tree per level of susceptibility. The differences between trees may come from their susceptibility, or from anything else that distinguishes them.
+- **Nothing on resistance.** There is one tree per level of susceptibility. The model recognizes the trees perfectly, but the differences between trees may come from their susceptibility, or from anything else that distinguishes them.
 - **Few independent samples.** Leaves of a same branch are not independent, and three trees do not represent all oaks.
 
 ## For your own data
 
 1. Look for the covariate that could create associations by itself, and put it in the model.
-2. Compare the networks with and without it.
-3. Check the stability of the edges you want to interpret, then go back to the raw data.
+2. If you predict groups, test the model on samples it has not seen, and set aside whole blocks (branches, animals, sites).
+3. Compare the networks with and without the covariates.
+4. Check the stability of the edges you want to interpret, then go back to the raw data.
 
-See also [which model for my question?](../../get-started/which-model.qmd) and the vignettes on [PCA](https://pln-team.github.io/PLNmodels/articles/PLNPCA.html), [clustering](https://pln-team.github.io/PLNmodels/articles/PLNmixture.html) and [networks](https://pln-team.github.io/PLNmodels/articles/PLNnetwork.html).
+See also [which model for my question?](../../get-started/which-model.qmd) and the vignettes on [PCA](https://pln-team.github.io/PLNmodels/articles/PLNPCA.html), [clustering](https://pln-team.github.io/PLNmodels/articles/PLNmixture.html), [discriminant analysis](https://pln-team.github.io/PLNmodels/articles/PLNLDA.html) and [networks](https://pln-team.github.io/PLNmodels/articles/PLNnetwork.html).
 
 ::: {.callout-note collapse="true"}
 ## Software versions

@@ -15,7 +15,7 @@ The vignettes of the package show how to use each function. The case studies fol
 
 116 leaves from three trees, 114 bacteria and fungi, including the pathogen *Erysiphe alphitoides*.
 
-Models: PLN, PLN-PCA, PLN-mixture, PLN-network.
+Models: PLN, PLN-PCA, PLN-mixture, PLN-LDA, PLN-network.
 
 [**Read the case study**](oaks/index.qmd)
 

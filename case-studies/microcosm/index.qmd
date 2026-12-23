@@ -5,7 +5,10 @@ author: "PLN-team"
 date: 2026-12-22
 bibliography: references.bib
 number-sections: true
-code-fold: show
+code-fold: true
+code-summary: "Show the code"
+code-tools:
+  source: false
 execute:
   warning: false
   message: false
@@ -29,15 +32,28 @@ The mouth, the nose, the vagina and the milk of 45 cows were sampled one week be
 
 ```{r}
 #| label: setup
+#| code-fold: show
 library(PLNmodels)
 library(ggplot2)
 library(dplyr)
+library(patchwork)
 
 RhpcBLASctl::blas_set_num_threads(1)
 options(mc.cores = 9)
-theme_set(theme_bw())
 
 data(microcosm)
+```
+
+```{r}
+#| label: theme
+#| file: ../../R/theme-pln.R
+#| code-summary: "Show the code for the look of the figures"
+```
+
+```{r}
+#| label: look
+#| include: false
+theme_set(theme_pln())
 ```
 
 The names of the samples also contain the number of the cow and, for the milk, the quarter (A to D). We need them to compare samples from the same animal:
@@ -51,25 +67,59 @@ microcosm <- microcosm |>
 counts <- as.matrix(microcosm$Abundance)
 site_names <- c(O = "Mouth", N = "Nose", V = "Vagina", M = "Milk")
 time_names <- c("-1W" = "1 week before", "1M" = "1 month", "3M" = "3 months", "7M" = "7 months")
-site_cols  <- c(Mouth = "#2171b5", Nose = "#cb181d", Vagina = "#8c510a", Milk = "#238b45")
+site_cols  <- c(Mouth = "#2370cd", Nose = "#c2255c", Vagina = "#f2a600", Milk = "#00b894")
+microcosm <- mutate(microcosm,
+  Site = factor(site_names[as.character(site)], site_names),
+  Date = factor(time_names[as.character(time)], time_names))
 ```
 
 The table has `r nrow(counts)` samples and `r ncol(counts)` taxa (*Amplicon Sequence Variants*, ASV), and **`r round(100 * mean(counts == 0))`% of its entries are zeros**. It is a reduced version of the original data: only the taxa seen in at least 5% of the samples are kept.
+
+```{r}
+#| label: fig-table
+#| fig-cap: "The whole table. One column per sample, one row per taxon. White: no read."
+#| fig-width: 10
+#| fig-height: 5.6
+in_group <- apply(counts > 0, 2, tapply, microcosm$site, mean)[levels(microcosm$site), ]
+home <- apply(in_group, 2, which.max)
+taxa_order <- order(home, -apply(in_group, 2, max))
+rows <- order(microcosm$Site, microcosm$Date, as.integer(microcosm$cow))
+cells <- which(counts > 0, arr.ind = TRUE)
+position <- ave(seq_along(rows), microcosm$Site[rows], microcosm$Date[rows], FUN = seq_along)[order(rows)]
+data.frame(x = position[cells[, 1]], y = match(cells[, 2], rev(taxa_order)),
+           Site = microcosm$Site[cells[, 1]], Date = microcosm$Date[cells[, 1]],
+           share = 100 * counts[cells] / microcosm$Offset[cells[, 1]]) |>
+  ggplot(aes(x, y, fill = share)) + geom_tile() +
+  ggh4x::facet_nested(~ Site + Date, scales = "free_x", space = "free_x",
+                      labeller = labeller(Date = c("1 week before" = "-1w", "1 month" = "1m", "3 months" = "3m", "7 months" = "7m"))) +
+  scale_fill_gradientn("Share of the reads (%, log scale)", colours = ramp_blue, transform = "log10",
+                       breaks = c(0.01, 0.1, 1, 10), labels = c("0.01", "0.1", "1", "10")) +
+  scale_x_continuous(expand = c(0, 0)) + scale_y_continuous(expand = c(0, 0)) +
+  labs(x = "Samples", y = "Taxa") + theme_pln(grid = "") +
+  theme(axis.text = element_blank(), panel.spacing = unit(0.15, "lines"),
+        panel.border = element_rect(colour = grid_col, fill = NA), strip.text = element_text(hjust = 0.5, size = 9), strip.clip = "off",
+        legend.key.width = unit(1.2, "cm"), legend.key.height = unit(0.3, "cm"))
+```
+
+Each site has its own microbes, and the pattern changes with time. But even a typical taxon of a site is missing from many of its samples.
 
 **Offset.** The number of reads varies a lot from one sample to another. It is in the column `Offset`, and it was computed before the rare taxa were removed. All our models use it.
 
 ```{r}
 #| label: fig-depth
-#| code-fold: true
-#| fig-cap: "Number of reads per sample."
-#| fig-width: 8
-#| fig-height: 3
-ggplot(microcosm, aes(factor(time_names[as.character(time)], time_names), Offset,
-                      fill = site_names[as.character(site)])) +
-  geom_boxplot(outlier.size = 0.6, show.legend = FALSE) +
-  facet_wrap(~ factor(site_names[as.character(site)], site_names), nrow = 1) +
-  scale_y_log10(labels = scales::comma) + scale_fill_manual(values = site_cols) +
-  labs(x = NULL, y = "Reads") + theme(axis.text.x = element_text(angle = 30, hjust = 1))
+#| fig-cap: "Number of reads per sample. Bars: medians."
+#| fig-width: 9
+#| fig-height: 3.6
+set.seed(1)
+ggplot(microcosm, aes(Date, Offset)) +
+  geom_point(aes(fill = Site), shape = 21, colour = "white", size = 1.9, stroke = 0.3, alpha = 0.7,
+             position = position_jitter(width = 0.22, height = 0)) +
+  stat_summary(fun = median, geom = "crossbar", width = 0.6, linewidth = 0.45, colour = ink) +
+  facet_grid(~ Site, scales = "free_x", space = "free_x") +
+  scale_x_discrete(labels = c("1 week before" = "1 week\nbefore", "1 month" = "1\nmonth", "3 months" = "3\nmonths", "7 months" = "7\nmonths")) +
+  scale_y_log10(labels = scales::comma) + scale_fill_manual(values = site_cols, guide = "none") +
+  labs(x = NULL, y = "Reads (log scale)") + theme_pln(grid = "y") +
+  theme(axis.text.x = element_text(size = 8))
 ```
 
 The samples taken at 7 months have far fewer reads than the others. If a microbe is not seen at 7 months, is it gone, or did we not look hard enough?
@@ -93,20 +143,30 @@ compare <- function(s) {
   keep <- pmin(1, microcosm$Offset[at7] / microcosm$Offset[at3])
   thinned <- rowMeans(replicate(50, rowSums(
     matrix(rbinom(length(counts[at3, ]), counts[at3, ], keep), length(at3)) > 0)))
-  data.frame(Site = site_names[[s]], Pairs = length(both),
-             m3 = mean(richness[at3]), m3_thinned = mean(thinned), m7 = mean(richness[at7]),
-             fewer = sum(richness[at7] < thinned))
+  data.frame(Site = site_names[[s]], pair = paste(s, both), m3 = richness[at3], m3_thinned = thinned, m7 = richness[at7])
 }
-loss <- bind_rows(lapply(levels(microcosm$site), compare))
+pairs37 <- bind_rows(lapply(levels(microcosm$site), compare)) |> mutate(Site = factor(Site, site_names))
+loss <- summarise(pairs37, Pairs = n(), fewer = sum(m7 < m3_thinned), across(m3:m7, mean), .by = Site)
 ```
 
 ```{r}
-#| label: tbl-loss
-#| code-fold: true
-#| tbl-cap: "Mean number of taxa per sample, for the samples available at both dates."
-knitr::kable(loss, digits = 1, align = "lrrrrr",
-             col.names = c("Site", "Pairs", "3 months", "3 months, with the depth of 7 months",
-                           "7 months", "Pairs with fewer taxa at 7 months"))
+#| label: fig-loss
+#| fig-cap: "Number of taxa per sample. Large points: means. Thin lines: the same cow (and quarter) at the two dates, once the samples at 3 months are brought down to the depth of 7 months."
+#| fig-width: 9.5
+#| fig-height: 4.4
+steps <- c(m3 = "3 months", m3_thinned = "3 months,\nreads removed", m7 = "7 months")
+means <- tidyr::pivot_longer(loss, m3:m7) |> mutate(name = factor(steps[name], steps))
+lines <- tidyr::pivot_longer(pairs37, m3_thinned:m7) |> mutate(name = factor(steps[name], steps))
+ggplot(means, aes(name, value)) +
+  geom_line(aes(group = pair, colour = Site), lines, alpha = 0.22, linewidth = 0.4) +
+  geom_line(aes(group = Site), colour = ink, linewidth = 0.9) +
+  geom_point(aes(fill = Site), shape = 21, colour = "white", size = 5.5, stroke = 1) +
+  geom_label(aes(label = round(value)), nudge_y = 1.1, fontface = "bold", size = 4, linewidth = 0, fill = "#ffffffcc") +
+  scale_x_discrete(limits = unname(steps)) +
+  facet_wrap(~ Site, nrow = 1) + scale_y_sqrt(breaks = c(1, 10, 25, 50, 100, 150)) +
+  scale_colour_manual(values = site_cols, guide = "none") + scale_fill_manual(values = site_cols, guide = "none") +
+  labs(x = NULL, y = "Taxa per sample (square root scale)") + theme_pln(grid = "y") +
+  theme(axis.text.x = element_text(size = 8))
 ```
 
 ```{r}
@@ -117,7 +177,7 @@ stopifnot(loss$m7[1:2] < loss$m3_thinned[1:2] / 2, loss$m3_thinned > 0.93 * loss
 ```
 
 - **Fewer reads cost few taxa**: the numbers hardly change when we remove reads.
-- **The mouth and the nose really change**: they have less than half as many taxa at 7 months, in most of the cows. The vagina and the milk change much less.
+- **The mouth and the nose really change**: they have less than half as many taxa at 7 months, and fewer in `r loss$fewer[1]` cows out of `r loss$Pairs[1]` for the mouth, `r loss$fewer[2]` out of `r loss$Pairs[2]` for the nose. The vagina and the milk change much less.
 
 This agrees with the original study, which relates the changes in the mouth and the nose to the diet: silage indoors during the first months, then grazing at 7 months. The season and the stage of lactation change at the same time, and these data cannot separate them.
 
@@ -131,11 +191,11 @@ This agrees with the original study, which relates the changes in the mouth and 
 
 A PLN model has no particular place for zeros: they must come from a low abundance. The **ZIPLN** model adds a layer in which a microbe may be absent, whatever its usual abundance. In the formula, the effects on this layer come after the bar `|`.
 
-@batardiere2025zipln compared 17 models with the site and the time in one layer or in both. We take some of them, plus a last one where the number of reads can also act on the zeros. A ZIPLN model takes about five minutes on this table, and we fit them in parallel.
+@batardiere2025zipln compared 17 models with the site and the time in one layer or in both. We take some of them, plus a last one where the number of reads can also act on the zeros:
 
 ```{r}
-#| label: fits
-#| results: hide
+#| label: formulas
+#| code-fold: show
 formulas <- list(
   "PLN"                  = Abundance ~ 1 + offset(log(Offset)),
   "PLN, site × time"     = Abundance ~ 0 + site_time + offset(log(Offset)),
@@ -145,7 +205,13 @@ formulas <- list(
   "ZIPLN, 4"             = Abundance ~ 0 + site_time + offset(log(Offset)) | 0 + site_time,
   "ZIPLN, 5"             = Abundance ~ 0 + site_time + offset(log(Offset)) | 0 + site_time + log_depth
 )
+```
 
+Each model is fitted with, for instance, `ZIPLN(formulas[["ZIPLN, 4"]], data = microcosm)`. It takes about five minutes on this table, so that we run them in parallel.
+
+```{r}
+#| label: fits
+#| results: hide
 # two more tables for the checks below: reads removed from the deep samples, and shuffled groups
 set.seed(1)
 deep <- which(microcosm$Offset > 20000)
@@ -166,7 +232,6 @@ fits <- parallel::mclapply(tasks, function(task) {
 
 ```{r}
 #| label: tbl-models
-#| code-fold: true
 #| tbl-cap: "Comparison of the models. In PLNmodels, the best model has the **largest** criterion."
 models <- fits[names(formulas)]
 crit <- data.frame(
@@ -203,22 +268,24 @@ For each taxon, site and date, we compare the estimated probability of absence w
 
 ```{r}
 #| label: fig-absence
-#| code-fold: true
 #| fig-cap: "Probability of absence of each taxon at each date, against the share of its zeros."
-#| fig-width: 8
-#| fig-height: 2.9
+#| fig-width: 9.5
+#| fig-height: 3.4
 first <- !duplicated(microcosm$site_time)
 groups <- as.character(microcosm$site_time[first])
 absence <- zipln$model_par$Pi[first, ]
 share0 <- apply(counts == 0, 2, function(x) tapply(x, microcosm$site_time, mean))[groups, ]
-d <- data.frame(site = factor(site_names[substr(groups, 1, 1)], site_names),
-                absence = c(absence), share0 = c(share0))
-ggplot(d, aes(share0, absence, colour = site)) + geom_abline(colour = "grey60") +
-  geom_point(size = 0.7, alpha = 0.5, show.legend = FALSE) + facet_wrap(~ site, nrow = 1) +
-  scale_colour_manual(values = site_cols) + coord_equal() +
-  scale_x_continuous(labels = scales::percent, breaks = c(0, 0.5, 1)) + theme(panel.spacing = unit(1.6, "lines")) +
+data.frame(Site = factor(site_names[substr(groups, 1, 1)], site_names),
+           absence = c(absence), share0 = c(share0), never = c(share0) == 1) |>
+  ggplot(aes(share0, absence)) + geom_abline(colour = "#c2c2c2") +
+  geom_point(aes(fill = ifelse(never, "Never seen", "Seen at least once")), shape = 21, colour = "white",
+             size = 1.9, stroke = 0.25) +
+  facet_wrap(~ Site, nrow = 1) + coord_equal(clip = "off") +
+  scale_fill_manual("Taxon, in this site at this date", values = c("Never seen" = "#f47230", "Seen at least once" = "#257de0"),
+                    guide = guide_legend(override.aes = list(size = 4))) +
+  scale_x_continuous(labels = scales::percent, breaks = c(0, 0.5, 1)) +
   scale_y_continuous(labels = scales::percent, breaks = c(0, 0.5, 1)) +
-  labs(x = "Share of zeros", y = "Probability of absence")
+  labs(x = "Share of zeros", y = "Probability of absence") + theme(panel.spacing = unit(2, "lines"))
 ```
 
 Most points are close to the line: for the model, **almost all the zeros of the taxa seen in a group are absences**. A low abundance explains a visible part of the zeros (more than 5 points) in only `r sum(share0 < 1 & share0 - absence > 0.05)` of the `r sum(share0 < 1)` combinations of a taxon, a site and a date with at least one read.
@@ -235,12 +302,30 @@ never <- share0 == 1
 #| label: check-absence
 #| include: false
 stopifnot(sum(share0 < 1 & share0 - absence > 0.05) < 30, min(absence[never]) > 0.75,
-          abs(mean(expected[zero] > 3) - 0.72) < 0.05)
+          abs(mean(expected[zero] > 3) - 0.72) < 0.05,
+          mean(never[cbind(match(microcosm$site_time[row(counts)[zero]], groups), col(counts)[zero])][expected[zero] < 1e-3]) > 0.99)
 ```
 
-Another way to see it is to ask how many reads we would expect if the taxon were present. For `r round(100 * mean(expected[zero] > 3))`% of the zeros, the answer is more than three reads: a low abundance is not enough to explain them. This is where a PLN model without this layer fails. It has to push the abundance of the taxon close to nothing in these samples, and its variances become very large: their sum is `r format(round(sum(diag(sigma(models[["PLN, site × time"]])))), big.mark = ",")` instead of `r format(round(sum(diag(sigma(zipln)))), big.mark = ",")`.
+Another way to see it is to ask how many reads we would expect if the taxon were present:
 
-The points on the right edge are different: `r round(100 * mean(never))`% of the combinations have **only zeros**. There, the data say nothing about the abundance of the taxon if it were present: the two layers cannot be separated, and the estimated probability of absence, 80 to 100%, has no precise meaning.
+```{r}
+#| label: fig-expected
+#| fig-cap: "Reads expected by the model for each zero of the table, if the taxon were present. Values below 0.001 are grouped on the left."
+#| fig-width: 9
+#| fig-height: 3
+data.frame(reads = pmax(expected[zero], 1e-3)) |>
+  mutate(class = ifelse(reads > 3, "More than 3 reads: abundance does not explain the zero", "3 reads or fewer")) |>
+  ggplot(aes(reads, fill = class)) +
+  geom_histogram(breaks = c(10^seq(-3, log10(3), length.out = 15), 10^seq(log10(3), 5, length.out = 18)[-1]),
+                 colour = "white", linewidth = 0.6) +
+  scale_x_log10(breaks = 10^(-3:5), labels = c("< 0.001", "0.01", "0.1", "1", "10", "100", "1,000", "10,000", "100,000")) +
+  scale_y_continuous(labels = scales::comma) + scale_fill_manual(NULL, values = c("#c2c2c2", "#257de0")) +
+  labs(x = "Expected reads if present (log scale)", y = "Zeros") + theme_pln(grid = "y")
+```
+
+For `r round(100 * mean(expected[zero] > 3))`% of the zeros, we would expect more than three reads: a low abundance is not enough to explain them. The group on the left is made of taxa never seen in the site at this date. This is where a PLN model without this layer fails. It has to push the abundance of the taxon close to nothing in these samples, and its variances become very large: their sum is `r format(round(sum(diag(sigma(models[["PLN, site × time"]])))), big.mark = ",")` instead of `r format(round(sum(diag(sigma(zipln)))), big.mark = ",")`.
+
+The taxa **never seen** in a site at a date (orange) are different: `r round(100 * mean(never))`% of the combinations have **only zeros**. There, the data say nothing about the abundance of the taxon if it were present: the two layers cannot be separated, and the estimated probability of absence, 80 to 100%, has no precise meaning.
 
 ## Can we trust the probability of a single zero?
 
@@ -255,6 +340,23 @@ auc <- function(score, truth) {
   n1 <- as.numeric(sum(truth)); n0 <- as.numeric(sum(!truth))
   (sum(rank(score)[truth]) - n1 * (n1 + 1) / 2) / (n1 * n0)
 }
+```
+
+```{r}
+#| label: fig-single
+#| fig-cap: "Probability of absence given by the model, for the taxa we removed ourselves and for the other zeros of the same samples."
+#| fig-width: 8.5
+#| fig-height: 3.4
+classes <- cut(prob, c(-1, 0.5, 0.8, 0.95, 0.99, 1), c("below 50%", "50–80%", "80–95%", "95–99%", "above 99%"))
+kinds <- c("Removed by us: present, not detected", "Other zeros")
+bars <- data.frame(classes, kind = factor(ifelse(lost, kinds[1], kinds[2]), kinds)) |>
+  count(kind, classes, .drop = FALSE) |> mutate(share = n / sum(n), .by = kind)
+ggplot(bars, aes(classes, share, fill = kind)) +
+  geom_col(position = position_dodge(0.75), width = 0.7) +
+  geom_text(aes(label = scales::percent(share, 1)), position = position_dodge(0.75), vjust = -0.5, size = 3.4, colour = ink) +
+  scale_y_continuous(labels = scales::percent, expand = expansion(c(0, 0.12))) +
+  scale_fill_manual(NULL, values = setNames(c("#f47230", "#c2c2c2"), kinds)) +
+  labs(x = "Probability of absence", y = "Share of the zeros") + theme_pln(grid = "y")
 ```
 
 - **Few zeros are created**: `r sum(lost)` taxa are lost, `r round(100 * mean(lost), 1)`% of the zeros of these samples.
@@ -274,22 +376,25 @@ The PCA of the latent positions gives a map of the samples. We compare a model w
 
 ```{r}
 #| label: fig-maps
-#| code-fold: true
-#| fig-cap: "First two axes of a PCA on the latent positions of the samples."
-#| fig-width: 9
-#| fig-height: 4.6
-map_of <- function(fit, title) {
-  pc <- prcomp(fit$latent)
-  data.frame(PC1 = pc$x[, 1], PC2 = pc$x[, 2], map = title,
-             Site = factor(site_names[as.character(microcosm$site)], site_names),
-             Date = factor(time_names[as.character(microcosm$time)], time_names))
+#| fig-cap: "First two axes of a PCA on the latent positions of the samples. Right: one label per group known by the model."
+#| fig-width: 10.5
+#| fig-height: 5.6
+map_of <- function(fit, title, subtitle, by, hjust = 0.5) {
+  pc <- prcomp(fit$latent, rank. = 2)$x
+  d <- data.frame(x = pc[, 1], y = pc[, 2], microcosm[c("Site", "Date")])
+  centres <- summarise(d, x = median(x), y = median(y), .by = all_of(by))
+  centres$label <- do.call(paste, c(lapply(centres[by], as.character), sep = ", "))
+  ggplot(d, aes(x, y)) +
+    geom_point(aes(fill = Site), shape = 21, colour = "white", size = 2.4, stroke = 0.3, alpha = 0.85) +
+    ggrepel::geom_label_repel(aes(label = label), centres, size = if (length(by) > 1) 3 else 4.5, fontface = "bold",
+                              fill = "#ffffffd9", label.size = 0, colour = ink, seed = 1, box.padding = 0.6,
+                              min.segment.length = 0.3, segment.colour = ink2, max.overlaps = Inf) +
+    scale_fill_manual("Site", values = site_cols, guide = guide_legend(override.aes = list(size = 4, alpha = 1))) +
+    labs(title = title, subtitle = subtitle, x = "Axis 1", y = "Axis 2")
 }
-titles <- c("PLN, site and date unknown", "ZIPLN, site and date in the model")
-rbind(map_of(models[["PLN"]], titles[1]), map_of(zipln, titles[2])) |>
-  mutate(map = factor(map, titles)) |>
-  ggplot(aes(PC1, PC2, colour = Site, shape = Date)) + geom_point(size = 1.3, alpha = 0.7) +
-  facet_wrap(~ map, scales = "free") + scale_colour_manual(values = site_cols) +
-  theme(legend.position = "bottom", legend.box = "vertical", legend.margin = margin())
+map_of(models[["PLN"]], "PLN, site and date unknown", "The sites appear by themselves", "Site") +
+  map_of(zipln, "ZIPLN, site and date in the model", "Tight groups, but the model was given the groups", c("Site", "Date")) +
+  plot_layout(guides = "collect") & theme(legend.position = "bottom")
 ```
 
 ```{r}
@@ -322,9 +427,10 @@ To **discover** groups, use a model which ignores them. To **describe** known gr
 The original study showed that the body sites of a cow share microbes, much more than different cows do. We look at it simply: among the taxa seen in at least one of two samples, which share is seen in both? We compare samples of the same date, from the same cow or not.
 
 ```{r}
-#| label: tbl-sharing
-#| code-fold: true
-#| tbl-cap: "Mean share of taxa in common between two samples of the same date. Last column: largest value over 199 random exchanges of the cows."
+#| label: fig-sharing
+#| fig-cap: "Mean share of taxa in common between two samples of the same date. Points: same cow. Vertical marks: different cows. Grey bands: range over 199 random exchanges of the cows."
+#| fig-width: 8.5
+#| fig-height: 3.8
 seen <- tcrossprod((counts > 0) * 1)
 common <- seen / (outer(diag(seen), diag(seen), "+") - seen)
 same_date <- outer(microcosm$time, microcosm$time, "==") & upper.tri(common)
@@ -337,13 +443,20 @@ sharing <- bind_rows(lapply(pairs, function(p) {
   same <- function(cow) mean(x[cow[ij[, 1]] == cow[ij[, 2]]])
   other <- mean(x[microcosm$cow[ij[, 1]] != microcosm$cow[ij[, 2]]])
   random <- replicate(199, same(ave(microcosm$cow, microcosm$site_time, FUN = sample)))
-  data.frame(Pair = if (p[1] == "M" && p[2] == "M") "Two quarters (milk)" else
+  data.frame(low = min(random), Pair = if (p[1] == "M" && p[2] == "M") "Two quarters (milk)" else
                paste(site_names[[p[1]]], tolower(site_names[[p[2]]]), sep = " – "),
              Same = same(microcosm$cow), Other = other, Random = max(random))
 }))
 sharing |>
-  mutate(across(-Pair, ~ sprintf("%.1f%%", 100 * .x))) |>
-  knitr::kable(col.names = c("Samples", "Same cow", "Different cows", "Random, maximum"), align = "lrrr")
+  mutate(Pair = factor(Pair, rev(Pair)), above = ifelse(Same > Random, "Same cow, above chance", "Same cow")) |>
+  ggplot(aes(y = Pair)) +
+  geom_linerange(aes(xmin = low, xmax = Random), colour = "#e0e0e0", linewidth = 6) +
+  geom_point(aes(x = Other), shape = "|", size = 5, colour = ink2) +
+  geom_point(aes(x = Same, fill = above), shape = 21, size = 4.5, colour = "white") +
+  geom_text(aes(x = Same, label = scales::percent(Same, 0.1)), \(d) filter(d, Same > Random), hjust = -0.4, fontface = "bold", size = 3.8) +
+  scale_fill_manual(NULL, values = c("Same cow, above chance" = "#f47230", "Same cow" = "#9a9a9a")) +
+  scale_x_continuous(labels = scales::percent, limits = c(0, 0.14)) +
+  labs(x = "Share of taxa in common", y = NULL) + theme_pln(grid = "x") + theme(axis.text.y = element_text(colour = ink, size = 11))
 ```
 
 ```{r}
