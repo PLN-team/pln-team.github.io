@@ -7,7 +7,7 @@ The vignettes of the package show how to use each function. The case studies fol
 
 :::: {.grid}
 
-::: {.g-col-12 .g-col-md-4}
+::: {.g-col-12 .g-col-md-6}
 ::: {.door}
 ### [Oak powdery mildew](oaks/index.qmd)
 
@@ -23,7 +23,7 @@ Models: PLN, PLN-PCA, PLN-mixture, PLN-LDA, PLN-network.
 :::
 :::
 
-::: {.g-col-12 .g-col-md-4}
+::: {.g-col-12 .g-col-md-6}
 ::: {.door}
 ### [Microbiota of dairy cows](microcosm/index.qmd)
 
@@ -36,22 +36,6 @@ Models: PLN, ZIPLN.
 [**Read the case study**](microcosm/index.qmd)
 
 [Original study](https://doi.org/10.1186/s42523-023-00252-w) · [article in *Statistics and Computing*](https://doi.org/10.1007/s11222-025-10729-0) · data set `microcosm` in PLNmodels
-:::
-:::
-
-::: {.g-col-12 .g-col-md-4}
-::: {.door}
-### [Freshwater fish of Trinidad](trinidad/index.qmd)
-
-**How do zeros change the network of associations between species?**
-
-304 surveys of 20 species, in 8 rivers of Trinidad over 5 years. Some species never reached some rivers.
-
-Models: PLN-network, ZIPLN-network.
-
-[**Read the case study**](trinidad/index.qmd)
-
-[Article in *Ecological Monographs*](https://doi.org/10.1002/ecm.70097) · [data on Zenodo](https://doi.org/10.5281/zenodo.24037208)
 :::
 :::
 

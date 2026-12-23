@@ -52,7 +52,7 @@ Regression, PCA, networks, clustering, discriminant analysis, excess zeros: the 
 ::: {.door}
 ### See it on real data
 
-Microbes on oak leaves, microbiota of dairy cows, fish of Trinidad. [Case studies](case-studies/index.qmd)
+Microbes on oak leaves, microbiota of dairy cows. [Case studies](case-studies/index.qmd)
 :::
 :::
 

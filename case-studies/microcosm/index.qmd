@@ -484,7 +484,7 @@ This also has a consequence for all the models of this page: **the samples of a 
 3. Try your groups in the layer of the zeros (`| group`).
 4. Look at the probabilities of absence by group, not zero by zero.
 
-See also [which model for my question?](../../get-started/which-model.qmd), the vignette on [zero-inflated models](https://pln-team.github.io/PLNmodels/articles/ZIPLN.html) and the case study on the [fish of Trinidad](../trinidad/index.qmd), where the zeros come from geography.
+See also [which model for my question?](../../get-started/which-model.qmd) and the vignette on [zero-inflated models](https://pln-team.github.io/PLNmodels/articles/ZIPLN.html).
 
 ::: {.callout-note collapse="true"}
 ## Software versions and data
